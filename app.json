@@ -9,14 +9,19 @@
     "scheme": "timae",
     "userInterfaceStyle": "automatic",
     "githubUrl": "https://github.com/rahulsk666/timae",
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios"
+    ],
     "ios": {
+      "bundleIdentifier": "com.timae.app",
       "icon": {
         "light": "./assets/images/icon.png",
         "dark": "./assets/images/icon-dark.png"
       }
     },
     "android": {
+      "package": "com.timae.app",
       "adaptiveIcon": {
         "backgroundColor": "#F6F4EF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -38,11 +43,20 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "87c354b3-ab03-4689-b1ab-a61ae6851ab7"
+      }
+    },
+    "owner": "rahulsk666"
   }
 }
