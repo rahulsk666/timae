@@ -1,16 +1,16 @@
-import { StyleSheet, Text } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const SignIn = () => {
+const login = () => {
   return (
     <SafeAreaView
       style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
     >
-      <Text>SignIn</Text>
+      <View>
+        <Text>Login Screen</Text>
+      </View>
     </SafeAreaView>
   );
 };
 
-export default SignIn;
-
-const styles = StyleSheet.create({});
+export default login;

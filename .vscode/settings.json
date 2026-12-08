@@ -6,5 +6,8 @@
 
     "javascript.preferences.importModuleSpecifier": "never",
     "typescript.preferences.importModuleSpecifier": "never"
+  },
+  "json.schemaDownload.trustedDomains": {
+    "https://supabase.com/schemas/": true
   }
 }
