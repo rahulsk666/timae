@@ -4,7 +4,7 @@ export const AUTH_CONSTANTS = {
   SESSION_INITIALIZATION_TIMEOUT: 10_000,
 
   ROUTES: {
-    SIGN_IN: "/sign-in",
-    SIGN_UP: "/sign-up",
+    AUTH: "/(auth)",
+    APP: "/(app)",
   },
 } as const;
