@@ -1,23 +1,51 @@
 import { z } from "zod";
 
-export const signInSchema = z.object({
-  email: z.string().email("Please enter a valid email"),
+import { appCopy } from "@/lib/appcopy";
 
-  password: z.string().min(6, "Password must be at least 6 characters"),
+import { AUTH_CONSTANTS } from "../constants/auth.constants";
+
+export const signInSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, appCopy.validation.emailRequired)
+    .email(appCopy.validation.emailInvalid),
+
+  password: z
+    .string()
+    .min(
+      AUTH_CONSTANTS.MIN_PASSWORD_LENGTH,
+      appCopy.validation.passwordTooShort(
+        AUTH_CONSTANTS.MIN_PASSWORD_LENGTH,
+      ),
+    ),
 });
 
 export type SignInInput = z.infer<typeof signInSchema>;
 
 export const signUpSchema = z
   .object({
-    email: z.string().email("Please enter a valid email"),
+    email: z
+      .string()
+      .trim()
+      .min(1, appCopy.validation.emailRequired)
+      .email(appCopy.validation.emailInvalid),
 
-    password: z.string().min(6, "Password must be at least 6 characters"),
+    password: z
+      .string()
+      .min(
+        AUTH_CONSTANTS.MIN_PASSWORD_LENGTH,
+        appCopy.validation.passwordTooShort(
+          AUTH_CONSTANTS.MIN_PASSWORD_LENGTH,
+        ),
+      ),
 
-    confirmPassword: z.string(),
+    confirmPassword: z
+      .string()
+      .min(1, appCopy.validation.confirmPasswordRequired),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match",
+    message: appCopy.validation.passwordsDoNotMatch,
     path: ["confirmPassword"],
   });
 

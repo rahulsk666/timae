@@ -5,4 +5,6 @@ export interface AuthRepository {
   signIn: typeof authApi.signIn;
   signUp: typeof authApi.signUp;
   signOut: typeof authApi.signOut;
+  subscribeToAuthStateChanges: typeof authApi.subscribeToAuthStateChanges;
+  setAutoRefreshEnabled: typeof authApi.setAutoRefreshEnabled;
 }

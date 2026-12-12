@@ -7,4 +7,6 @@ export const authRepository: AuthRepository = {
   signIn: authApi.signIn,
   signUp: authApi.signUp,
   signOut: authApi.signOut,
+  subscribeToAuthStateChanges: authApi.subscribeToAuthStateChanges,
+  setAutoRefreshEnabled: authApi.setAutoRefreshEnabled,
 };

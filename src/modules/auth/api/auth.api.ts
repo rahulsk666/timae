@@ -1,3 +1,5 @@
+import type { Session } from "@supabase/supabase-js";
+
 import { supabase } from "@/lib/supabase";
 
 export async function getCurrentSession() {
@@ -41,5 +43,35 @@ export async function signOut() {
 
   if (error) {
     throw error;
+  }
+}
+
+/**
+ * Subscribe to Supabase auth state changes.
+ * Returns an unsubscribe function.
+ */
+export function subscribeToAuthStateChanges(
+  callback: (session: Session | null) => void,
+) {
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    callback(session);
+  });
+
+  return () => {
+    subscription.unsubscribe();
+  };
+}
+
+/**
+ * Start/stop automatic session refreshing (see AppState handling in the
+ * auth provider — Supabase recommends pausing refresh in the background).
+ */
+export function setAutoRefreshEnabled(enabled: boolean) {
+  if (enabled) {
+    supabase.auth.startAutoRefresh();
+  } else {
+    supabase.auth.stopAutoRefresh();
   }
 }
