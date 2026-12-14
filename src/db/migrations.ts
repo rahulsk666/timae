@@ -155,6 +155,21 @@ const migrations: Migration[] = [
       ALTER TABLE events ADD COLUMN device_calendar_id TEXT;
     `,
   },
+  {
+    version: 4,
+    name: "google_calendars",
+    sql: `
+      CREATE TABLE google_calendars (
+        id TEXT PRIMARY KEY NOT NULL,
+        summary TEXT NOT NULL,
+        color TEXT,
+        primary_calendar INTEGER NOT NULL DEFAULT 0,
+        access_role TEXT NOT NULL DEFAULT 'reader',
+        selected INTEGER NOT NULL DEFAULT 0,
+        synced_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export async function runMigrations(db: SQLiteDatabase) {

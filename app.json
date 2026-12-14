@@ -19,6 +19,16 @@
       "icon": {
         "light": "./assets/images/icon.png",
         "dark": "./assets/images/icon-dark.png"
+      },
+      "infoPlist": {
+        "CFBundleURLTypes": [
+          {
+            "CFBundleTypeRole": "Editor",
+            "CFBundleURLSchemes": [
+              "com.googleusercontent.apps.367502500138-5mit22uui5ja1trqhta1tavu6lmvict0"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -26,6 +36,20 @@
       "versionCode": 1,
       "permissions": [
         "SCHEDULE_EXACT_ALARM"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "com.timae.app"
+            }
+          ]
+        }
       ],
       "adaptiveIcon": {
         "backgroundColor": "#F6F4EF",
@@ -59,7 +83,8 @@
           "calendarPermission": "Timae reads your device calendar to show your events next to the ones you create here."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

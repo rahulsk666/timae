@@ -584,7 +584,13 @@ export default function CalendarScreen() {
 
       <CalendarPicker
         visible={pickerOpen}
-        calendars={calendars}
+        calendars={calendars.map((calendar) => ({
+          id: calendar.id,
+          title: calendar.title,
+          subtitle: calendar.source,
+          color: calendar.color,
+          selected: calendar.selected,
+        }))}
         onToggle={(id, selected) => toggleCalendar.mutate({ id, selected })}
         onClose={() => setPickerOpen(false)}
         labels={{

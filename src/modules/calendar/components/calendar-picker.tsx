@@ -10,11 +10,17 @@ import {
 
 import { colors, radius, spacing, typography } from "@/theme";
 
-import type { DeviceCalendar } from "../services/device-calendar.service";
+export type ToggleCalendar = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  color: string | null;
+  selected: boolean;
+};
 
 type CalendarPickerProps = {
   visible: boolean;
-  calendars: DeviceCalendar[];
+  calendars: ToggleCalendar[];
   onToggle: (id: string, selected: boolean) => void;
   onClose: () => void;
   labels: {
@@ -76,9 +82,9 @@ export function CalendarPicker({
                     <Text style={styles.name} numberOfLines={1}>
                       {calendar.title}
                     </Text>
-                    {calendar.source ? (
+                    {calendar.subtitle ? (
                       <Text style={styles.source} numberOfLines={1}>
-                        {calendar.source}
+                        {calendar.subtitle}
                       </Text>
                     ) : null}
                   </View>

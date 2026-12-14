@@ -26,6 +26,14 @@ import {
   useLinkProvider,
 } from "@/modules/auth/hooks/identity.hook";
 import { useGuestWorkspace } from "@/modules/auth/hooks/workspace.hook";
+import { CalendarPicker } from "@/modules/calendar/components/calendar-picker";
+import {
+  useConnectGoogleCalendar,
+  useDisconnectGoogleCalendar,
+  useGoogleCalendars,
+  useGoogleConnection,
+  useToggleGoogleCalendar,
+} from "@/modules/calendar/hooks/google-calendar.hooks";
 import { cancelAllEventReminders } from "@/modules/calendar/services/event-reminder.service";
 import {
   adoptGuestWorkspace,
@@ -127,7 +135,15 @@ export default function SettingsScreen() {
   const identities = useLinkedProviders();
   const link = useLinkProvider();
   const guestWorkspace = useGuestWorkspace();
+  const googleConnection = useGoogleConnection();
+  const googleCalendars = useGoogleCalendars(
+    googleConnection.data?.connected ?? false,
+  );
+  const connectGoogle = useConnectGoogleCalendar();
+  const disconnectGoogle = useDisconnectGoogleCalendar();
+  const toggleGoogleCalendar = useToggleGoogleCalendar();
 
+  const [googlePickerOpen, setGooglePickerOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [merging, setMerging] = useState(false);
   const [modeSwitching, setModeSwitching] = useState(false);
@@ -464,6 +480,77 @@ export default function SettingsScreen() {
         {userId ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>
+              {appCopy.settings.calendarsSection}
+            </Text>
+
+            <View style={styles.card}>
+              <View style={styles.syncRow}>
+                <Text style={styles.syncRowLabel}>
+                  {appCopy.settings.googleCalendar}
+                </Text>
+                <Text style={styles.syncRowValue}>
+                  {googleConnection.data?.connected
+                    ? (googleConnection.data.email ??
+                      appCopy.settings.googleConnected)
+                    : appCopy.settings.googleNotConnected}
+                </Text>
+              </View>
+
+              <Text style={styles.cardBody}>
+                {appCopy.settings.googleCalendarBody}
+              </Text>
+
+              {googleConnection.data?.connected ? (
+                <>
+                  <Button
+                    title={appCopy.settings.googleManage}
+                    variant="secondary"
+                    disabled={
+                      googleCalendars.isPending ||
+                      (googleCalendars.data?.length ?? 0) === 0
+                    }
+                    onPress={() => setGooglePickerOpen(true)}
+                    style={styles.cardAction}
+                  />
+                  <Button
+                    title={appCopy.settings.googleDisconnect}
+                    variant="secondary"
+                    loading={disconnectGoogle.isPending}
+                    onPress={() => disconnectGoogle.mutate()}
+                    style={styles.cardAction}
+                  />
+                </>
+              ) : (
+                <Button
+                  title={appCopy.settings.googleConnect}
+                  loading={connectGoogle.isPending}
+                  onPress={() => connectGoogle.mutate()}
+                  style={styles.cardAction}
+                />
+              )}
+
+              {googleCalendars.isError ? (
+                <Text style={styles.error}>
+                  {appCopy.settings.googleCalendarsError}
+                </Text>
+              ) : null}
+              {connectGoogle.isError ? (
+                <Text style={styles.error}>
+                  {appCopy.settings.googleConnectError}
+                </Text>
+              ) : null}
+              {disconnectGoogle.isError ? (
+                <Text style={styles.error}>
+                  {appCopy.settings.googleDisconnectError}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {userId ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
               {appCopy.settings.dataSection}
             </Text>
 
@@ -722,6 +809,27 @@ export default function SettingsScreen() {
             },
           },
         ]}
+      />
+
+      <CalendarPicker
+        visible={googlePickerOpen}
+        calendars={(googleCalendars.data ?? []).map((calendar) => ({
+          id: calendar.id,
+          title: calendar.summary,
+          subtitle: calendar.primary ? "Primary" : null,
+          color: calendar.color,
+          selected: calendar.selected,
+        }))}
+        onToggle={(id, selected) =>
+          toggleGoogleCalendar.mutate({ id, selected })
+        }
+        onClose={() => setGooglePickerOpen(false)}
+        labels={{
+          title: appCopy.calendar.calendarsTitle,
+          hint: appCopy.settings.googleCalendarsHint,
+          done: appCopy.calendar.doneAction,
+          empty: appCopy.settings.googleCalendarsEmpty,
+        }}
       />
 
       {signOutError ? (

@@ -31,6 +31,7 @@ A personal companion app: local-first and cloud-synced, with todos, a journal, a
 - Sign-in is required; guest entry has been removed. Legacy guest rows on upgraded devices still merge into the signed-in account (merge prompt or Settings recovery).
 - Identity linking, Settings sync health, per-account data modes (Cloud / This device only), local database size, clear-local-data, and the sign-out local-copy option are implemented. The `app_releases` update gate is implemented.
 - Calendar shows a month grid with a per-day agenda. Device calendar import (expo-calendar) is cached locally in a rolling window and never uploaded; the permission onboarding and calendar picker are in the Calendar tab. Timae events support create/edit/delete, local reminders (expo-notifications), and one-way export to the device calendar.
+- Google Calendar OAuth (PKCE, offline access, refresh token in SecureStore) and calendar selection are implemented in Settings; event import/export is next.
 - Apple provider is configured but disabled until credentials exist.
 - `.env` and `.env.local` exist and are ignored; `.env.example` is tracked.
 - `.easignore` exists alongside `.gitignore`.
@@ -283,7 +284,9 @@ Notes:
 
 - [x] 5a device import (permissions, onboarding, rolling cache, month grid).
 - [x] 5b Timae events (CRUD, device export, reminders).
-- [ ] 5c Google connection (OAuth scope, SecureStore, import/export, incremental sync, links, stale writes).
+- [x] 5c-1 Google OAuth (PKCE, calendar scopes, refresh token in SecureStore) and calendar list/selection.
+- [ ] 5c-2 Google Calendar import with `syncToken`.
+- [ ] 5c-3 Google Calendar export, event links, stale writes.
 
 ### M6 — Settings, profile, stats
 
@@ -427,8 +430,8 @@ Not excluded: `assets/`, `package-lock.json`, `app.json`, `eas.json`, config fil
 
 ## 13. Dependencies
 
-- **Already installed:** `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `zod`, `@react-native-async-storage/async-storage`, `react-native-url-polyfill`, `expo-web-browser`, `expo-sqlite`, `date-fns`, `expo-calendar`, `expo-notifications`.
-- **Add per milestone:** `expo-auth-session`, `expo-apple-authentication`, `expo-crypto`, `expo-image-picker`, `expo-image-manipulator`, `expo-secure-store`, `expo-application` (only if needed for version/build).
+- **Already installed:** `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `zod`, `@react-native-async-storage/async-storage`, `react-native-url-polyfill`, `expo-web-browser`, `expo-crypto`, `expo-sqlite`, `date-fns`, `expo-calendar`, `expo-notifications`, `expo-auth-session`, `expo-secure-store`, `expo-dev-client`.
+- **Add per milestone:** `expo-apple-authentication`, `expo-image-picker`, `expo-image-manipulator`, `expo-application` (only if needed for version/build).
 - **Dev:** pinned Supabase CLI; `jest-expo` + React Native Testing Library when tests start.
 
 ## 14. Quality rules
