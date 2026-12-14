@@ -1,17 +1,14 @@
 import {
   addDays,
-  addHours,
   endOfDay,
   format,
   parseISO,
   startOfDay,
-  startOfHour,
   startOfMonth,
   startOfWeek,
 } from "date-fns";
 import { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Linking,
   Pressable,
   ScrollView,
@@ -20,21 +17,18 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { ScreenHeader } from "@/components/screen-header";
-import { TextField } from "@/components/text-field";
 import { appCopy } from "@/lib/appcopy";
-import {
-  combineDayAndTime,
-  formatTime,
-  isDayKey,
-  isTimeKey,
-  toDayKey,
-  todayKey,
-} from "@/lib/date";
+import { formatTime, toDayKey, todayKey } from "@/lib/date";
 import { CalendarPicker } from "@/modules/calendar/components/calendar-picker";
+import {
+  EventForm,
+  type EventFormValues,
+} from "@/modules/calendar/components/event-form";
 import { MonthGrid } from "@/modules/calendar/components/month-grid";
 import {
   useCalendarPermission,
@@ -44,12 +38,21 @@ import {
   useToggleDeviceCalendar,
 } from "@/modules/calendar/hooks/device-calendar.hooks";
 import {
+  eventKeys,
   useCreateEvent,
   useDeleteEvent,
+  useEventReminderReconciliation,
   useEventsInRange,
+  useUpdateEvent,
 } from "@/modules/calendar/hooks/event.hooks";
+import { eventRepository } from "@/modules/calendar/repository/event.repository";
 import type { CalendarEvent } from "@/modules/calendar/schema/event.types";
 import type { DeviceEvent } from "@/modules/calendar/services/device-calendar.service";
+import {
+  exportEventToDevice,
+  removeExportedDeviceEvent,
+} from "@/modules/calendar/services/event-export.service";
+import { useAuthState } from "@/modules/auth/hooks/auth.hook";
 import { colors, radius, spacing, typography } from "@/theme";
 
 type AgendaItem = {
@@ -61,11 +64,10 @@ type AgendaItem = {
   endsAt: string;
   allDay: boolean;
   color: string | null;
+  reminderMinutes: number | null;
 };
 
-function nextHourTime() {
-  return format(addHours(startOfHour(new Date()), 1), "HH:mm");
-}
+type FormState = { mode: "create" } | { mode: "edit"; id: string };
 
 /** Every local day a (possibly multi-day) event touches, capped. */
 function dayKeysBetween(startIso: string, endIso: string) {
@@ -95,6 +97,7 @@ function toAgendaItem(event: CalendarEvent): AgendaItem {
     endsAt: event.endsAt,
     allDay: event.allDay,
     color: null,
+    reminderMinutes: event.reminderMinutes,
   };
 }
 
@@ -111,24 +114,25 @@ function toDeviceAgendaItem(
     endsAt: event.endsAt,
     allDay: event.allDay,
     color,
+    reminderMinutes: null,
   };
 }
 
 export default function CalendarScreen() {
+  const queryClient = useQueryClient();
+  const { userId } = useAuthState();
+
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(new Date()),
   );
   const [selectedDay, setSelectedDay] = useState(todayKey);
   const [introDismissed, setIntroDismissed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [deviceBusy, setDeviceBusy] = useState(false);
+  const [deviceError, setDeviceError] = useState<string | null>(null);
 
-  const [title, setTitle] = useState("");
-  const [dateDraft, setDateDraft] = useState<string | null>(null);
-  const [time, setTime] = useState(nextHourTime);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  // The composer starts on the selected day until the person edits it.
-  const date = dateDraft ?? selectedDay;
+  useEventReminderReconciliation();
 
   const permission = useCalendarPermission();
   const requestPermission = useRequestCalendarPermission();
@@ -167,6 +171,7 @@ export default function CalendarScreen() {
   const timaeMonth = useEventsInRange(rangeStartIso, rangeEndIso);
 
   const createEvent = useCreateEvent();
+  const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
   const toggleCalendar = useToggleDeviceCalendar();
 
@@ -216,7 +221,10 @@ export default function CalendarScreen() {
     for (const event of deviceEvents) {
       if (overlaps(event.startsAt, event.endsAt)) {
         items.push(
-          toDeviceAgendaItem(event, calendarColors.get(event.calendarId) ?? null),
+          toDeviceAgendaItem(
+            event,
+            calendarColors.get(event.calendarId) ?? null,
+          ),
         );
       }
     }
@@ -228,17 +236,17 @@ export default function CalendarScreen() {
     );
   }, [calendarColors, dayEndIso, dayStartIso, deviceEvents, timaeMonth.data]);
 
-  const selectDay = (day: string) => {
-    setSelectedDay(day);
-    setDateDraft(null);
-  };
+  const editingEvent =
+    form?.mode === "edit"
+      ? (timaeMonth.data ?? []).find((event) => event.id === form.id) ?? null
+      : null;
 
   const handleChangeMonth = (month: Date) => {
     const next = startOfMonth(month);
     const today = new Date();
 
     setVisibleMonth(next);
-    selectDay(
+    setSelectedDay(
       next.getFullYear() === today.getFullYear() &&
         next.getMonth() === today.getMonth()
         ? todayKey()
@@ -248,40 +256,112 @@ export default function CalendarScreen() {
 
   const handleToday = () => {
     setVisibleMonth(startOfMonth(new Date()));
-    selectDay(todayKey());
+    setSelectedDay(todayKey());
   };
 
-  const handleAdd = () => {
-    if (!title.trim()) {
-      setFormError(appCopy.calendar.titleError);
-      return;
-    }
-
-    if (!isDayKey(date)) {
-      setFormError(appCopy.calendar.dateError);
-      return;
-    }
-
-    if (!isTimeKey(time)) {
-      setFormError(appCopy.calendar.timeError);
-      return;
-    }
-
-    const startsAt = combineDayAndTime(date, time);
-    const endsAt = addHours(startsAt, 1);
-
-    setFormError(null);
-    createEvent.mutate(
-      {
-        title: title.trim(),
-        startsAt: startsAt.toISOString(),
-        endsAt: endsAt.toISOString(),
-      },
-      {
-        onSuccess: () => setTitle(""),
-      },
-    );
+  const openCreate = () => {
+    setDeviceError(null);
+    setForm({ mode: "create" });
   };
+
+  const openEdit = (id: string) => {
+    setDeviceError(null);
+    setForm({ mode: "edit", id });
+  };
+
+  const closeForm = () => {
+    setForm(null);
+    setDeviceError(null);
+  };
+
+  const syncDeviceMirror = async (event: CalendarEvent) => {
+    if (!event.deviceEventId) {
+      return;
+    }
+
+    try {
+      const link = await exportEventToDevice(event);
+      await eventRepository.setDeviceLink(event.id, link);
+      await queryClient.invalidateQueries({
+        queryKey: eventKeys.workspace(userId),
+      });
+    } catch {
+      // The mirror is optional; the Timae event is already saved.
+    }
+  };
+
+  const handleSubmit = (values: EventFormValues) => {
+    if (form?.mode === "edit" && editingEvent) {
+      updateEvent.mutate(
+        { id: editingEvent.id, input: values },
+        {
+          onSuccess: async (saved) => {
+            closeForm();
+
+            if (saved) {
+              await syncDeviceMirror(saved);
+            }
+          },
+        },
+      );
+      return;
+    }
+
+    createEvent.mutate(values, { onSuccess: () => closeForm() });
+  };
+
+  const handleDelete = () => {
+    if (!editingEvent) {
+      return;
+    }
+
+    if (editingEvent.deviceEventId) {
+      void removeExportedDeviceEvent(editingEvent.deviceEventId);
+    }
+
+    deleteEvent.mutate(editingEvent.id, { onSuccess: () => closeForm() });
+  };
+
+  const handleToggleDevice = async () => {
+    if (!editingEvent) {
+      return;
+    }
+
+    setDeviceBusy(true);
+    setDeviceError(null);
+
+    try {
+      if (editingEvent.deviceEventId) {
+        await removeExportedDeviceEvent(editingEvent.deviceEventId);
+        await eventRepository.setDeviceLink(editingEvent.id, {
+          deviceEventId: null,
+          deviceCalendarId: null,
+        });
+      } else {
+        const link = await exportEventToDevice(editingEvent);
+        await eventRepository.setDeviceLink(editingEvent.id, link);
+      }
+
+      await queryClient.invalidateQueries({
+        queryKey: eventKeys.workspace(userId),
+      });
+    } catch {
+      setDeviceError(appCopy.calendar.deviceExportError);
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  const formError =
+    form?.mode === "edit"
+      ? updateEvent.isError
+        ? appCopy.calendar.updateError
+        : deleteEvent.isError
+          ? appCopy.calendar.deleteError
+          : null
+      : createEvent.isError
+        ? appCopy.calendar.addError
+        : null;
 
   const renderDeviceSection = () => {
     if (permission.isPending) {
@@ -382,7 +462,7 @@ export default function CalendarScreen() {
           month={visibleMonth}
           selectedDay={selectedDay}
           eventDays={eventDays}
-          onSelectDay={selectDay}
+          onSelectDay={setSelectedDay}
           onChangeMonth={handleChangeMonth}
           onToday={handleToday}
           labels={{
@@ -415,8 +495,8 @@ export default function CalendarScreen() {
                 toDayKey(new Date(item.startsAt)) ===
                 toDayKey(new Date(item.endsAt));
 
-              return (
-                <View key={`${item.kind}:${item.key}`} style={styles.eventRow}>
+              const body = (
+                <>
                   <View style={styles.eventTimeColumn}>
                     {item.allDay ? (
                       <Text style={styles.allDayLabel}>All day</Text>
@@ -445,7 +525,10 @@ export default function CalendarScreen() {
                           <View
                             style={[
                               styles.badgeDot,
-                              { backgroundColor: item.color ?? colors.primary },
+                              {
+                                backgroundColor:
+                                  item.color ?? colors.primary,
+                              },
                             ]}
                           />
                           <Text style={styles.badgeLabel}>
@@ -453,119 +536,56 @@ export default function CalendarScreen() {
                           </Text>
                         </>
                       ) : (
-                        <Text style={[styles.badgeLabel, styles.timaeBadge]}>
-                          {appCopy.calendar.timaeBadge}
-                        </Text>
+                        <>
+                          <Text style={[styles.badgeLabel, styles.timaeBadge]}>
+                            {appCopy.calendar.timaeBadge}
+                          </Text>
+                          {item.reminderMinutes != null ? (
+                            <Text style={styles.badgeLabel}>
+                              ·{" "}
+                              {appCopy.calendar.reminderBadge(
+                                item.reminderMinutes,
+                              )}
+                            </Text>
+                          ) : null}
+                        </>
                       )}
                     </View>
                   </View>
+                </>
+              );
 
-                  {item.kind === "timae" ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        appCopy.calendar.deleteAccessibilityLabel
-                      }
-                      hitSlop={spacing[2]}
-                      onPress={() => deleteEvent.mutate(item.key)}
-                      style={({ pressed }) => [
-                        styles.deleteButton,
-                        pressed && styles.deleteButtonPressed,
-                      ]}
-                    >
-                      <Text style={styles.deleteGlyph}>×</Text>
-                    </Pressable>
-                  ) : null}
+              return item.kind === "timae" ? (
+                <Pressable
+                  key={`timae:${item.key}`}
+                  accessibilityRole="button"
+                  onPress={() => openEdit(item.key)}
+                  style={({ pressed }) => [
+                    styles.eventRow,
+                    pressed && styles.eventRowPressed,
+                  ]}
+                >
+                  {body}
+                </Pressable>
+              ) : (
+                <View key={`device:${item.key}`} style={styles.eventRow}>
+                  {body}
                 </View>
               );
             })}
           </View>
         )}
 
-        {deleteEvent.isError ? (
-          <Text style={styles.error}>{appCopy.calendar.deleteError}</Text>
-        ) : null}
-
-        <View style={styles.composer}>
-          <Text style={styles.composerTitle}>
-            {appCopy.calendar.composerTitle}
-          </Text>
-
-          <TextField
-            label={appCopy.calendar.eventTitleLabel}
-            value={title}
-            onChangeText={(value) => {
-              setTitle(value);
-              if (formError) {
-                setFormError(null);
-              }
-            }}
-            placeholder={appCopy.calendar.eventTitlePlaceholder}
-            maxLength={200}
-            returnKeyType="done"
-          />
-
-          <View style={styles.rowFields}>
-            <View style={styles.rowField}>
-              <TextField
-                label={appCopy.calendar.dateLabel}
-                value={date}
-                onChangeText={setDateDraft}
-                placeholder={appCopy.calendar.datePlaceholder}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-              />
-            </View>
-            <View style={styles.timeField}>
-              <TextField
-                label={appCopy.calendar.timeLabel}
-                value={time}
-                onChangeText={setTime}
-                placeholder={appCopy.calendar.timePlaceholder}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-              />
-            </View>
-          </View>
-
-          {formError ? (
-            <Text style={styles.error}>{formError}</Text>
-          ) : null}
-          {createEvent.isError ? (
-            <Text style={styles.error}>{appCopy.calendar.addError}</Text>
-          ) : null}
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={createEvent.isPending}
-            onPress={handleAdd}
-            style={({ pressed }) => [
-              styles.addButton,
-              createEvent.isPending && styles.addButtonDisabled,
-              pressed && styles.addButtonPressed,
-            ]}
-          >
-            {createEvent.isPending ? (
-              <ActivityIndicator color={colors.textInverse} size="small" />
-            ) : (
-              <Text style={styles.addButtonLabel}>
-                {appCopy.calendar.addAction}
-              </Text>
-            )}
-          </Pressable>
-        </View>
+        <Button
+          title={appCopy.calendar.newEventAction}
+          onPress={openCreate}
+        />
       </ScrollView>
 
       <CalendarPicker
         visible={pickerOpen}
         calendars={calendars}
-        onToggle={(id, selected) =>
-          toggleCalendar.mutate({ id, selected })
-        }
+        onToggle={(id, selected) => toggleCalendar.mutate({ id, selected })}
         onClose={() => setPickerOpen(false)}
         labels={{
           title: appCopy.calendar.calendarsTitle,
@@ -574,6 +594,25 @@ export default function CalendarScreen() {
           empty: appCopy.calendar.noDeviceCalendars,
         }}
       />
+
+      {form && (form.mode === "create" || editingEvent) ? (
+        <EventForm
+          key={form.mode === "edit" ? `edit:${form.id}` : "create"}
+          mode={form.mode}
+          event={editingEvent}
+          initialDay={selectedDay}
+          submitting={createEvent.isPending || updateEvent.isPending}
+          error={formError}
+          deviceAvailable={permissionState === "granted"}
+          deviceLinked={Boolean(editingEvent?.deviceEventId)}
+          deviceBusy={deviceBusy}
+          deviceError={deviceError}
+          onToggleDevice={handleToggleDevice}
+          onSubmit={handleSubmit}
+          onDelete={handleDelete}
+          onClose={closeForm}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -659,6 +698,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[4],
   },
+  eventRowPressed: {
+    backgroundColor: colors.surfaceSubtle,
+  },
   eventTimeColumn: {
     width: 64,
   },
@@ -702,60 +744,6 @@ const styles = StyleSheet.create({
   },
   timaeBadge: {
     color: colors.primary,
-  },
-  deleteButton: {
-    width: 28,
-    height: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.full,
-  },
-  deleteButtonPressed: {
-    backgroundColor: colors.dangerSoft,
-  },
-  deleteGlyph: {
-    ...typography.h3,
-    color: colors.textTertiary,
-    lineHeight: 24,
-  },
-  composer: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.xl,
-    padding: spacing[5],
-    gap: spacing[4],
-  },
-  composerTitle: {
-    ...typography.title,
-    color: colors.textPrimary,
-  },
-  rowFields: {
-    flexDirection: "row",
-    gap: spacing[3],
-  },
-  rowField: {
-    flex: 1,
-  },
-  timeField: {
-    width: 110,
-  },
-  addButton: {
-    height: 48,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addButtonDisabled: {
-    opacity: 0.55,
-  },
-  addButtonPressed: {
-    opacity: 0.8,
-  },
-  addButtonLabel: {
-    ...typography.bodyMedium,
-    color: colors.textInverse,
   },
   error: {
     ...typography.bodySmallMedium,

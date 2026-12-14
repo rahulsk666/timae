@@ -30,7 +30,7 @@ A personal companion app: local-first and cloud-synced, with todos, a journal, a
 - Sync engine pushes queued mutations then pulls with a server-stamped `(synced_at, id)` cursor; startup waits up to 5s before opening.
 - Sign-in is required; guest entry has been removed. Legacy guest rows on upgraded devices still merge into the signed-in account (merge prompt or Settings recovery).
 - Identity linking, Settings sync health, per-account data modes (Cloud / This device only), local database size, clear-local-data, and the sign-out local-copy option are implemented. The `app_releases` update gate is implemented.
-- Calendar shows a month grid with a per-day agenda. Device calendar import (expo-calendar) is cached locally in a rolling window and never uploaded; the permission onboarding and calendar picker are in the Calendar tab.
+- Calendar shows a month grid with a per-day agenda. Device calendar import (expo-calendar) is cached locally in a rolling window and never uploaded; the permission onboarding and calendar picker are in the Calendar tab. Timae events support create/edit/delete, local reminders (expo-notifications), and one-way export to the device calendar.
 - Apple provider is configured but disabled until credentials exist.
 - `.env` and `.env.local` exist and are ignored; `.env.example` is tracked.
 - `.easignore` exists alongside `.gitignore`.
@@ -185,7 +185,7 @@ Sign-out also offers **Remove local copy from this device** (recommended in Clou
 - `expo-calendar` with permission strings via the config plugin.
 - First-run onboarding asks to connect calendars with an explainer; denial is non-blocking and re-requestable from Settings.
 - Choose which device calendars to show.
-- Import a rolling window (±3 months) into `external_events_cache`.
+- Import a rolling window (±3 months) into the local `device_events` cache.
 - Month grid + agenda using `date-fns` and theme tokens; source filters; read-only detection for holidays, birthdays, subscribed and shared calendars.
 
 **Events in Timae**
@@ -282,7 +282,7 @@ Notes:
 ### M5 — Calendar
 
 - [x] 5a device import (permissions, onboarding, rolling cache, month grid).
-- [ ] 5b Timae events (CRUD, device export, reminders).
+- [x] 5b Timae events (CRUD, device export, reminders).
 - [ ] 5c Google connection (OAuth scope, SecureStore, import/export, incremental sync, links, stale writes).
 
 ### M6 — Settings, profile, stats
@@ -427,8 +427,8 @@ Not excluded: `assets/`, `package-lock.json`, `app.json`, `eas.json`, config fil
 
 ## 13. Dependencies
 
-- **Already installed:** `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `zod`, `@react-native-async-storage/async-storage`, `react-native-url-polyfill`, `expo-web-browser`.
-- **Add per milestone:** `expo-sqlite`, `date-fns`, `expo-calendar`, `expo-auth-session`, `expo-apple-authentication`, `expo-crypto`, `expo-image-picker`, `expo-image-manipulator`, `expo-secure-store`, `expo-notifications`, `expo-application` (only if needed for version/build).
+- **Already installed:** `@supabase/supabase-js`, `@tanstack/react-query`, `zustand`, `zod`, `@react-native-async-storage/async-storage`, `react-native-url-polyfill`, `expo-web-browser`, `expo-sqlite`, `date-fns`, `expo-calendar`, `expo-notifications`.
+- **Add per milestone:** `expo-auth-session`, `expo-apple-authentication`, `expo-crypto`, `expo-image-picker`, `expo-image-manipulator`, `expo-secure-store`, `expo-application` (only if needed for version/build).
 - **Dev:** pinned Supabase CLI; `jest-expo` + React Native Testing Library when tests start.
 
 ## 14. Quality rules

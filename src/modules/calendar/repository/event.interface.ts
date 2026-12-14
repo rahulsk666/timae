@@ -23,5 +23,10 @@ export type EventRepository = {
     id: string,
     input: UpdateEventInput,
   ): Promise<CalendarEvent | null>;
+  /** Remember which device-calendar event mirrors this one. */
+  setDeviceLink(
+    id: string,
+    link: { deviceEventId: string | null; deviceCalendarId: string | null },
+  ): Promise<void>;
   remove(id: string): Promise<void>;
 };

@@ -26,6 +26,7 @@ import {
   useLinkProvider,
 } from "@/modules/auth/hooks/identity.hook";
 import { useGuestWorkspace } from "@/modules/auth/hooks/workspace.hook";
+import { cancelAllEventReminders } from "@/modules/calendar/services/event-reminder.service";
 import {
   adoptGuestWorkspace,
   clearLocalData,
@@ -233,6 +234,7 @@ export default function SettingsScreen() {
 
     try {
       await clearLocalData(userId);
+      await cancelAllEventReminders();
       setClearConfirm(false);
     } catch (error) {
       setStorageError(
@@ -268,6 +270,7 @@ export default function SettingsScreen() {
     setSignOutError(null);
 
     try {
+      await cancelAllEventReminders();
       await signOut.signOut();
       setSignOutStep(null);
     } catch {
@@ -305,6 +308,7 @@ export default function SettingsScreen() {
       }
 
       await clearLocalData(userId, { syncFirst: false });
+      await cancelAllEventReminders();
       await signOut.signOut();
       setSignOutStep(null);
     } catch (error) {
@@ -330,6 +334,7 @@ export default function SettingsScreen() {
         syncFirst: false,
         discardPending: true,
       });
+      await cancelAllEventReminders();
       await signOut.signOut();
       setSignOutStep(null);
     } catch (error) {

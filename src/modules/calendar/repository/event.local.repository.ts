@@ -20,6 +20,8 @@ type EventRow = {
   timezone: string;
   status: string;
   reminder_minutes: number | null;
+  device_event_id: string | null;
+  device_calendar_id: string | null;
   cloud_user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -38,6 +40,8 @@ function mapEvent(row: EventRow): CalendarEvent {
     timezone: row.timezone,
     status: (row.status as EventStatus) ?? "confirmed",
     reminderMinutes: row.reminder_minutes,
+    deviceEventId: row.device_event_id,
+    deviceCalendarId: row.device_calendar_id,
     cloudUserId: row.cloud_user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -223,6 +227,21 @@ export const eventLocalRepository: EventRepository = {
     });
 
     return findById(id);
+  },
+
+  async setDeviceLink(id, link) {
+    const db = await getDatabase();
+
+    // Local-only columns: no `updated_at` bump and no sync queue entry,
+    // so exporting to the device calendar never looks like a cloud edit.
+    await db.runAsync(
+      `UPDATE events
+       SET device_event_id = ?, device_calendar_id = ?
+       WHERE id = ?`,
+      link.deviceEventId,
+      link.deviceCalendarId,
+      id,
+    );
   },
 
   async remove(id) {

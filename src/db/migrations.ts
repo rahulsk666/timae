@@ -147,6 +147,14 @@ const migrations: Migration[] = [
         ON device_events (calendar_id);
     `,
   },
+  {
+    version: 3,
+    name: "event_device_links",
+    sql: `
+      ALTER TABLE events ADD COLUMN device_event_id TEXT;
+      ALTER TABLE events ADD COLUMN device_calendar_id TEXT;
+    `,
+  },
 ];
 
 export async function runMigrations(db: SQLiteDatabase) {

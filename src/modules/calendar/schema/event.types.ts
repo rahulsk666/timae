@@ -12,6 +12,9 @@ export type CalendarEvent = SyncRecord & {
   timezone: string;
   status: EventStatus;
   reminderMinutes: number | null;
+  /** The device-calendar copy, when this event was exported. */
+  deviceEventId: string | null;
+  deviceCalendarId: string | null;
 };
 
 export type CreateEventInput = {

@@ -139,6 +139,32 @@ export const appCopy = {
     calendarsHint: "Choose which device calendars appear in Timae.",
     doneAction: "Done",
     permissionError: "Could not access the calendar. Try again.",
+    newEventAction: "New event",
+    editEventTitle: "Edit event",
+    cancelAction: "Cancel",
+    saveAction: "Save event",
+    deleteAction: "Delete event",
+    durationLabel: "Duration",
+    locationLabel: "Location",
+    locationPlaceholder: "Café on 5th",
+    notesLabel: "Notes",
+    notesPlaceholder: "Anything to remember",
+    reminderLabel: "Reminder",
+    reminderBadge: (minutes: number) =>
+      minutes < 60
+        ? `${minutes} min before`
+        : minutes === 60
+          ? "1 hour before"
+          : `${minutes / 60} hours before`,
+    deviceExportTitle: "Device calendar",
+    deviceExportHint: "Keep a copy in your phone's calendar.",
+    deviceExportLinked: "This event is mirrored in your device calendar.",
+    deviceExportAction: "Add to device calendar",
+    deviceRemoveAction: "Remove from device calendar",
+    deviceExportUnavailable:
+      "Device calendar access is off. Enable it in Settings.",
+    deviceExportError: "Could not update the device calendar.",
+    updateError: "Could not save that event. Try again.",
   },
 
   settings: {

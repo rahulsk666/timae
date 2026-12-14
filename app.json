@@ -24,6 +24,9 @@
     "android": {
       "package": "com.timae.app",
       "versionCode": 1,
+      "permissions": [
+        "SCHEDULE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#F6F4EF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -55,7 +58,8 @@
         {
           "calendarPermission": "Timae reads your device calendar to show your events next to the ones you create here."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -3,6 +3,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { useAuthState } from "@/modules/auth/hooks/auth.hook";
 
@@ -12,6 +13,11 @@ import type {
   UpdateEventInput,
 } from "../schema/event.types";
 import { eventRepository } from "../repository/event.repository";
+import {
+  cancelEventReminder,
+  reconcileEventReminders,
+  scheduleEventReminder,
+} from "../services/event-reminder.service";
 
 export const eventKeys = {
   all: ["events"] as const,
@@ -53,10 +59,11 @@ export function useCreateEvent() {
   return useMutation({
     mutationFn: (input: CreateEventInput) =>
       eventRepository.create(userId, input),
-    onSuccess: () => {
+    onSuccess: (event) => {
       queryClient.invalidateQueries({
         queryKey: eventKeys.workspace(userId),
       });
+      void scheduleEventReminder(event);
     },
   });
 }
@@ -73,10 +80,14 @@ export function useUpdateEvent() {
       id: string;
       input: UpdateEventInput;
     }) => eventRepository.update(id, input),
-    onSuccess: () => {
+    onSuccess: (event) => {
       queryClient.invalidateQueries({
         queryKey: eventKeys.workspace(userId),
       });
+
+      if (event) {
+        void scheduleEventReminder(event);
+      }
     },
   });
 }
@@ -111,10 +122,29 @@ export function useDeleteEvent() {
         queryClient.setQueryData(key, data);
       }
     },
+    onSuccess: (_data, id) => {
+      void cancelEventReminder(id);
+    },
     onSettled: () => {
       queryClient.invalidateQueries({
         queryKey: eventKeys.workspace(userId),
       });
     },
   });
+}
+
+/**
+ * Rebuild OS reminders from local events when the calendar opens.
+ * Idempotent and silent unless notifications are already allowed.
+ */
+export function useEventReminderReconciliation() {
+  const { userId } = useAuthState();
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+
+    void reconcileEventReminders(userId);
+  }, [userId]);
 }
