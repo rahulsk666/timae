@@ -45,6 +45,10 @@ import {
   useEventsInRange,
   useUpdateEvent,
 } from "@/modules/calendar/hooks/event.hooks";
+import {
+  useGoogleConnection,
+  useGoogleMonthEvents,
+} from "@/modules/calendar/hooks/google-calendar.hooks";
 import { eventRepository } from "@/modules/calendar/repository/event.repository";
 import type { CalendarEvent } from "@/modules/calendar/schema/event.types";
 import type { DeviceEvent } from "@/modules/calendar/services/device-calendar.service";
@@ -52,12 +56,13 @@ import {
   exportEventToDevice,
   removeExportedDeviceEvent,
 } from "@/modules/calendar/services/event-export.service";
+import type { GoogleEvent } from "@/modules/calendar/services/google-event-sync.service";
 import { useAuthState } from "@/modules/auth/hooks/auth.hook";
 import { colors, radius, spacing, typography } from "@/theme";
 
 type AgendaItem = {
   key: string;
-  kind: "timae" | "device";
+  kind: "timae" | "device" | "google";
   title: string;
   location: string | null;
   startsAt: string;
@@ -118,6 +123,20 @@ function toDeviceAgendaItem(
   };
 }
 
+function toGoogleAgendaItem(event: GoogleEvent): AgendaItem {
+  return {
+    key: event.id,
+    kind: "google",
+    title: event.title || "(No title)",
+    location: event.location,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+    allDay: event.allDay,
+    color: event.calendarColor,
+    reminderMinutes: null,
+  };
+}
+
 export default function CalendarScreen() {
   const queryClient = useQueryClient();
   const { userId } = useAuthState();
@@ -170,6 +189,17 @@ export default function CalendarScreen() {
   );
   const timaeMonth = useEventsInRange(rangeStartIso, rangeEndIso);
 
+  const googleConnection = useGoogleConnection();
+  const googleMonth = useGoogleMonthEvents(
+    rangeStartIso,
+    rangeEndIso,
+    googleConnection.data?.connected ?? false,
+  );
+  const googleEvents = useMemo(
+    () => googleMonth.data ?? [],
+    [googleMonth.data],
+  );
+
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
@@ -200,8 +230,14 @@ export default function CalendarScreen() {
       }
     }
 
+    for (const event of googleEvents) {
+      for (const key of dayKeysBetween(event.startsAt, event.endsAt)) {
+        days.add(key);
+      }
+    }
+
     return days;
-  }, [deviceEvents, timaeMonth.data]);
+  }, [deviceEvents, googleEvents, timaeMonth.data]);
 
   const dayStartIso = startOfDay(parseISO(selectedDay)).toISOString();
   const dayEndIso = endOfDay(parseISO(selectedDay)).toISOString();
@@ -229,12 +265,25 @@ export default function CalendarScreen() {
       }
     }
 
+    for (const event of googleEvents) {
+      if (overlaps(event.startsAt, event.endsAt)) {
+        items.push(toGoogleAgendaItem(event));
+      }
+    }
+
     return items.sort(
       (a, b) =>
         Number(b.allDay) - Number(a.allDay) ||
         a.startsAt.localeCompare(b.startsAt),
     );
-  }, [calendarColors, dayEndIso, dayStartIso, deviceEvents, timaeMonth.data]);
+  }, [
+    calendarColors,
+    dayEndIso,
+    dayStartIso,
+    deviceEvents,
+    googleEvents,
+    timaeMonth.data,
+  ]);
 
   const editingEvent =
     form?.mode === "edit"
@@ -520,22 +569,7 @@ export default function CalendarScreen() {
                       <Text style={styles.eventLocation}>{item.location}</Text>
                     ) : null}
                     <View style={styles.badgeRow}>
-                      {item.kind === "device" ? (
-                        <>
-                          <View
-                            style={[
-                              styles.badgeDot,
-                              {
-                                backgroundColor:
-                                  item.color ?? colors.primary,
-                              },
-                            ]}
-                          />
-                          <Text style={styles.badgeLabel}>
-                            {appCopy.calendar.deviceBadge}
-                          </Text>
-                        </>
-                      ) : (
+                      {item.kind === "timae" ? (
                         <>
                           <Text style={[styles.badgeLabel, styles.timaeBadge]}>
                             {appCopy.calendar.timaeBadge}
@@ -548,6 +582,23 @@ export default function CalendarScreen() {
                               )}
                             </Text>
                           ) : null}
+                        </>
+                      ) : (
+                        <>
+                          <View
+                            style={[
+                              styles.badgeDot,
+                              {
+                                backgroundColor:
+                                  item.color ?? colors.primary,
+                              },
+                            ]}
+                          />
+                          <Text style={styles.badgeLabel}>
+                            {item.kind === "device"
+                              ? appCopy.calendar.deviceBadge
+                              : appCopy.calendar.googleBadge}
+                          </Text>
                         </>
                       )}
                     </View>

@@ -119,6 +119,7 @@ export const appCopy = {
     dayEmpty: "Nothing scheduled. Add an event below.",
     deviceBadge: "Device",
     timaeBadge: "Timae",
+    googleBadge: "Google",
     deviceIntroTitle: "See your device calendar here",
     deviceIntroBody:
       "Timae can show events from your phone's calendars next to the ones you create. They stay on this device.",

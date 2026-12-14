@@ -104,5 +104,10 @@ export async function setGoogleCalendarSelected(
 
 export async function clearGoogleCalendarData() {
   const db = await getDatabase();
-  await db.runAsync("DELETE FROM google_calendars");
+
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM google_events");
+    await db.runAsync("DELETE FROM google_sync_state");
+    await db.runAsync("DELETE FROM google_calendars");
+  });
 }

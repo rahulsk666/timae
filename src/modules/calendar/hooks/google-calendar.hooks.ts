@@ -12,6 +12,10 @@ import {
   refreshGoogleCalendars,
   setGoogleCalendarSelected,
 } from "../services/google-calendar.service";
+import {
+  listCachedGoogleEvents,
+  syncGoogleEvents,
+} from "../services/google-event-sync.service";
 
 export type GoogleConnection = {
   connected: boolean;
@@ -22,6 +26,7 @@ export const googleCalendarKeys = {
   all: ["google-calendar"] as const,
   connection: ["google-calendar", "connection"] as const,
   calendars: ["google-calendar", "calendars"] as const,
+  events: ["google-calendar", "events"] as const,
 };
 
 async function readConnection(): Promise<GoogleConnection> {
@@ -110,6 +115,33 @@ export function useToggleGoogleCalendar() {
     }) => setGoogleCalendarSelected(id, selected),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: googleCalendarKeys.calendars });
+      queryClient.invalidateQueries({ queryKey: googleCalendarKeys.events });
     },
+  });
+}
+
+/**
+ * Google events for a range: sync incrementally first, then read the
+ * cache. A failed sync still shows what was cached (for example offline).
+ */
+export function useGoogleMonthEvents(
+  startIso: string,
+  endIso: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: [...googleCalendarKeys.events, startIso, endIso],
+    queryFn: async () => {
+      try {
+        await syncGoogleEvents();
+      } catch {
+        // Keep showing the cached events; Settings owns the connection
+        // state and any reconnect prompt.
+      }
+
+      return listCachedGoogleEvents(startIso, endIso);
+    },
+    enabled,
+    staleTime: 60_000,
   });
 }

@@ -170,6 +170,40 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 5,
+    name: "google_event_cache",
+    sql: `
+      CREATE TABLE google_events (
+        id TEXT PRIMARY KEY NOT NULL,
+        calendar_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        location TEXT,
+        notes TEXT,
+        starts_at TEXT NOT NULL,
+        ends_at TEXT NOT NULL,
+        all_day INTEGER NOT NULL DEFAULT 0,
+        timezone TEXT,
+        status TEXT,
+        google_updated_at TEXT,
+        etag TEXT,
+        recurring_event_id TEXT,
+        cached_at TEXT NOT NULL
+      );
+
+      CREATE INDEX google_events_range_idx
+        ON google_events (starts_at, ends_at);
+
+      CREATE INDEX google_events_calendar_idx
+        ON google_events (calendar_id);
+
+      CREATE TABLE google_sync_state (
+        calendar_id TEXT PRIMARY KEY NOT NULL,
+        sync_token TEXT,
+        last_synced_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export async function runMigrations(db: SQLiteDatabase) {
