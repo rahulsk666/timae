@@ -15,6 +15,11 @@ export type CalendarEvent = SyncRecord & {
   /** The device-calendar copy, when this event was exported. */
   deviceEventId: string | null;
   deviceCalendarId: string | null;
+  /** The Google Calendar mirror, when this event was exported. */
+  googleEventId: string | null;
+  googleCalendarId: string | null;
+  googleEtag: string | null;
+  googleUpdatedAt: string | null;
 };
 
 export type CreateEventInput = {

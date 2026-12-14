@@ -22,6 +22,10 @@ type EventRow = {
   reminder_minutes: number | null;
   device_event_id: string | null;
   device_calendar_id: string | null;
+  google_event_id: string | null;
+  google_calendar_id: string | null;
+  google_etag: string | null;
+  google_updated_at: string | null;
   cloud_user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -42,6 +46,10 @@ function mapEvent(row: EventRow): CalendarEvent {
     reminderMinutes: row.reminder_minutes,
     deviceEventId: row.device_event_id,
     deviceCalendarId: row.device_calendar_id,
+    googleEventId: row.google_event_id,
+    googleCalendarId: row.google_calendar_id,
+    googleEtag: row.google_etag,
+    googleUpdatedAt: row.google_updated_at,
     cloudUserId: row.cloud_user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -242,6 +250,43 @@ export const eventLocalRepository: EventRepository = {
       link.deviceCalendarId,
       id,
     );
+  },
+
+  async setGoogleLink(id, link) {
+    const db = await getDatabase();
+    const now = new Date().toISOString();
+    const row = await db.getFirstAsync<{ cloud_user_id: string | null }>(
+      "SELECT cloud_user_id FROM events WHERE id = ? AND deleted_at IS NULL",
+      id,
+    );
+
+    if (!row) {
+      return;
+    }
+
+    // Google links are account data: bump `updated_at` and queue the
+    // event so the link reaches the person's other devices.
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE events
+         SET google_event_id = ?, google_calendar_id = ?,
+             google_etag = ?, google_updated_at = ?, updated_at = ?
+         WHERE id = ?`,
+        link.googleEventId,
+        link.googleCalendarId,
+        link.googleEtag,
+        link.googleUpdatedAt,
+        now,
+        id,
+      );
+
+      await enqueueMutation(db, {
+        entity: "events",
+        entityId: id,
+        operation: "upsert",
+        cloudUserId: row.cloud_user_id,
+      });
+    });
   },
 
   async remove(id) {

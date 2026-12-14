@@ -31,7 +31,7 @@ A personal companion app: local-first and cloud-synced, with todos, a journal, a
 - Sign-in is required; guest entry has been removed. Legacy guest rows on upgraded devices still merge into the signed-in account (merge prompt or Settings recovery).
 - Identity linking, Settings sync health, per-account data modes (Cloud / This device only), local database size, clear-local-data, and the sign-out local-copy option are implemented. The `app_releases` update gate is implemented.
 - Calendar shows a month grid with a per-day agenda. Device calendar import (expo-calendar) is cached locally in a rolling window and never uploaded; the permission onboarding and calendar picker are in the Calendar tab. Timae events support create/edit/delete, local reminders (expo-notifications), and one-way export to the device calendar.
-- Google Calendar OAuth (PKCE, offline access, refresh token in SecureStore), calendar selection, and incremental import with per-calendar `syncToken` are implemented; export/links are next.
+- Google Calendar OAuth (PKCE, offline access, refresh token in SecureStore), calendar selection, incremental import with per-calendar `syncToken`, and export with etag-based stale-write detection are implemented. Links travel on the synced event row.
 - Apple provider is configured but disabled until credentials exist.
 - `.env` and `.env.local` exist and are ignored; `.env.example` is tracked.
 - `.easignore` exists alongside `.gitignore`.
@@ -200,7 +200,7 @@ Sign-out also offers **Remove local copy from this device** (recommended in Clou
 
 - OAuth with calendar scope; refresh token in `expo-secure-store`, never in Supabase.
 - Select Google calendars; import + export first, then incremental two-way with `syncToken`/`etag`.
-- Synced `event_links` prevent duplicates across devices.
+- Synced `event_links` prevent duplicates across devices. Implemented as Google columns on the synced `events` row (`google_event_id`, `google_calendar_id`, `google_etag`, `google_updated_at`), since a Timae event has one Google mirror.
 - Stale-write detection: re-import and notify if the source changed.
 - Recurring events: single-occurrence edit only. No invites or attendee changes.
 - Web push later via `notification_tokens` + server dispatch.
@@ -286,7 +286,7 @@ Notes:
 - [x] 5b Timae events (CRUD, device export, reminders).
 - [x] 5c-1 Google OAuth (PKCE, calendar scopes, refresh token in SecureStore) and calendar list/selection.
 - [x] 5c-2 Google Calendar import with `syncToken`.
-- [ ] 5c-3 Google Calendar export, event links, stale writes.
+- [x] 5c-3 Google Calendar export, event links, stale writes.
 
 ### M6 — Settings, profile, stats
 

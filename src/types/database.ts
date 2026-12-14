@@ -53,14 +53,14 @@ export type Database = {
                   ]
                 },"events": {
                   Row: {
-                    "all_day": boolean,"created_at": string,"deleted_at": string | null,"description": string | null,"ends_at": string,"id": string,"location": string | null,"reminder_minutes": number | null,"starts_at": string,"status": string,"synced_at": string,"timezone": string,"title": string,"updated_at": string,"user_id": string
+                    "all_day": boolean,"created_at": string,"deleted_at": string | null,"description": string | null,"ends_at": string,"google_calendar_id": string | null,"google_etag": string | null,"google_event_id": string | null,"google_updated_at": string | null,"id": string,"location": string | null,"reminder_minutes": number | null,"starts_at": string,"status": string,"synced_at": string,"timezone": string,"title": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "all_day"?: boolean,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"ends_at": string,"id"?: string,"location"?: string | null,"reminder_minutes"?: number | null,"starts_at": string,"status"?: string,"synced_at"?: string,"timezone": string,"title": string,"updated_at"?: string,"user_id": string
+                    "all_day"?: boolean,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"ends_at": string,"google_calendar_id"?: string | null,"google_etag"?: string | null,"google_event_id"?: string | null,"google_updated_at"?: string | null,"id"?: string,"location"?: string | null,"reminder_minutes"?: number | null,"starts_at": string,"status"?: string,"synced_at"?: string,"timezone": string,"title": string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "all_day"?: boolean,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"ends_at"?: string,"id"?: string,"location"?: string | null,"reminder_minutes"?: number | null,"starts_at"?: string,"status"?: string,"synced_at"?: string,"timezone"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
+                    "all_day"?: boolean,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"ends_at"?: string,"google_calendar_id"?: string | null,"google_etag"?: string | null,"google_event_id"?: string | null,"google_updated_at"?: string | null,"id"?: string,"location"?: string | null,"reminder_minutes"?: number | null,"starts_at"?: string,"status"?: string,"synced_at"?: string,"timezone"?: string,"title"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

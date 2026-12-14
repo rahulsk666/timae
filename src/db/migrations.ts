@@ -204,6 +204,20 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 6,
+    name: "event_google_links",
+    sql: `
+      ALTER TABLE events ADD COLUMN google_event_id TEXT;
+      ALTER TABLE events ADD COLUMN google_calendar_id TEXT;
+      ALTER TABLE events ADD COLUMN google_etag TEXT;
+      ALTER TABLE events ADD COLUMN google_updated_at TEXT;
+
+      CREATE INDEX events_google_event_idx
+        ON events (google_event_id)
+        WHERE google_event_id IS NOT NULL;
+    `,
+  },
 ];
 
 export async function runMigrations(db: SQLiteDatabase) {

@@ -42,6 +42,14 @@ type EventFormProps = {
   deviceBusy: boolean;
   deviceError: string | null;
   onToggleDevice: () => void;
+  googleAvailable: boolean;
+  googleLinked: boolean;
+  googleBusy: boolean;
+  googleError: string | null;
+  googleConflict: boolean;
+  onPushGoogle: () => void;
+  onRemoveGoogle: () => void;
+  onOverwriteGoogle: () => void;
   onSubmit: (values: EventFormValues) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -112,6 +120,14 @@ export function EventForm({
   deviceBusy,
   deviceError,
   onToggleDevice,
+  googleAvailable,
+  googleLinked,
+  googleBusy,
+  googleError,
+  googleConflict,
+  onPushGoogle,
+  onRemoveGoogle,
+  onOverwriteGoogle,
   onSubmit,
   onDelete,
   onClose,
@@ -319,6 +335,55 @@ export function EventForm({
                 )}
                 {deviceError ? (
                   <Text style={styles.error}>{deviceError}</Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            {mode === "edit" ? (
+              <View style={styles.deviceCard}>
+                <Text style={styles.deviceTitle}>
+                  {appCopy.calendar.googleExportTitle}
+                </Text>
+                <Text style={styles.deviceBody}>
+                  {googleLinked
+                    ? appCopy.calendar.googleExportLinked
+                    : appCopy.calendar.googleExportHint}
+                </Text>
+                {googleAvailable ? (
+                  <>
+                    <Button
+                      title={
+                        googleLinked
+                          ? appCopy.calendar.googleUpdateAction
+                          : appCopy.calendar.googleExportAction
+                      }
+                      variant="secondary"
+                      loading={googleBusy}
+                      onPress={onPushGoogle}
+                    />
+                    {googleLinked ? (
+                      <Button
+                        title={appCopy.calendar.googleRemoveAction}
+                        variant="secondary"
+                        onPress={onRemoveGoogle}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <Text style={styles.hint}>
+                    {appCopy.calendar.googleExportUnavailable}
+                  </Text>
+                )}
+                {googleError ? (
+                  <Text style={styles.error}>{googleError}</Text>
+                ) : null}
+                {googleConflict ? (
+                  <Button
+                    title={appCopy.calendar.googleOverwriteAction}
+                    variant="danger"
+                    loading={googleBusy}
+                    onPress={onOverwriteGoogle}
+                  />
                 ) : null}
               </View>
             ) : null}

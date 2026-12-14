@@ -28,5 +28,15 @@ export type EventRepository = {
     id: string,
     link: { deviceEventId: string | null; deviceCalendarId: string | null },
   ): Promise<void>;
+  /** Remember the Google Calendar mirror; this part syncs. */
+  setGoogleLink(
+    id: string,
+    link: {
+      googleEventId: string | null;
+      googleCalendarId: string | null;
+      googleEtag: string | null;
+      googleUpdatedAt: string | null;
+    },
+  ): Promise<void>;
   remove(id: string): Promise<void>;
 };

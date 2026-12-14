@@ -166,6 +166,17 @@ export const appCopy = {
       "Device calendar access is off. Enable it in Settings.",
     deviceExportError: "Could not update the device calendar.",
     updateError: "Could not save that event. Try again.",
+    googleExportTitle: "Google Calendar",
+    googleExportHint: "Keep a copy in Google Calendar.",
+    googleExportLinked: "This event is mirrored in Google Calendar.",
+    googleExportAction: "Add to Google Calendar",
+    googleUpdateAction: "Update Google Calendar",
+    googleRemoveAction: "Remove from Google Calendar",
+    googleExportUnavailable: "Connect Google Calendar in Settings first.",
+    googleConflict:
+      "This event changed in Google Calendar since you last synced it.",
+    googleOverwriteAction: "Overwrite Google event",
+    googleExportError: "Could not update Google Calendar. Try again.",
   },
 
   settings: {

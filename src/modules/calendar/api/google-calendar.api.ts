@@ -63,7 +63,7 @@ type CalendarListResponse = {
   }[];
 };
 
-async function authorizedFetch(path: string) {
+async function authorizedFetch(path: string, init?: RequestInit) {
   const token = await getGoogleAccessToken();
 
   if (!token) {
@@ -71,9 +71,12 @@ async function authorizedFetch(path: string) {
   }
 
   const response = await fetch(`${BASE_URL}${path}`, {
+    ...init,
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.headers ?? {}),
     },
   });
 
@@ -147,4 +150,58 @@ export async function listGoogleEvents(params: {
     nextPageToken: data.nextPageToken,
     nextSyncToken: data.nextSyncToken,
   };
+}
+
+export type GoogleEventInput = {
+  summary: string;
+  description?: string;
+  location?: string;
+  start: { dateTime: string; timeZone?: string };
+  end: { dateTime: string; timeZone?: string };
+};
+
+export async function getGoogleEvent(
+  calendarId: string,
+  eventId: string,
+): Promise<GoogleEventItem> {
+  const response = await authorizedFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+  );
+
+  return (await response.json()) as GoogleEventItem;
+}
+
+export async function insertGoogleEvent(
+  calendarId: string,
+  body: GoogleEventInput,
+): Promise<GoogleEventItem> {
+  const response = await authorizedFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+
+  return (await response.json()) as GoogleEventItem;
+}
+
+export async function patchGoogleEvent(
+  calendarId: string,
+  eventId: string,
+  body: Partial<GoogleEventInput>,
+): Promise<GoogleEventItem> {
+  const response = await authorizedFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+
+  return (await response.json()) as GoogleEventItem;
+}
+
+export async function deleteGoogleEvent(
+  calendarId: string,
+  eventId: string,
+): Promise<void> {
+  await authorizedFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    { method: "DELETE" },
+  );
 }

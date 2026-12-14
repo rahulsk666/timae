@@ -56,6 +56,11 @@ import {
   exportEventToDevice,
   removeExportedDeviceEvent,
 } from "@/modules/calendar/services/event-export.service";
+import {
+  exportEventToGoogle,
+  GoogleStaleWriteError,
+  removeGoogleMirror,
+} from "@/modules/calendar/services/google-event-export.service";
 import type { GoogleEvent } from "@/modules/calendar/services/google-event-sync.service";
 import { useAuthState } from "@/modules/auth/hooks/auth.hook";
 import { colors, radius, spacing, typography } from "@/theme";
@@ -150,6 +155,9 @@ export default function CalendarScreen() {
   const [form, setForm] = useState<FormState | null>(null);
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [deviceError, setDeviceError] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [googleConflict, setGoogleConflict] = useState(false);
 
   useEventReminderReconciliation();
 
@@ -195,10 +203,19 @@ export default function CalendarScreen() {
     rangeEndIso,
     googleConnection.data?.connected ?? false,
   );
-  const googleEvents = useMemo(
-    () => googleMonth.data ?? [],
-    [googleMonth.data],
-  );
+  // Exported Timae events come back from Google as their own copy;
+  // hide that copy so the day does not show the event twice.
+  const googleEvents = useMemo(() => {
+    const linkedIds = new Set(
+      (timaeMonth.data ?? [])
+        .map((event) => event.googleEventId)
+        .filter((id): id is string => Boolean(id)),
+    );
+
+    return (googleMonth.data ?? []).filter(
+      (event) => !linkedIds.has(event.id),
+    );
+  }, [googleMonth.data, timaeMonth.data]);
 
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
@@ -310,17 +327,23 @@ export default function CalendarScreen() {
 
   const openCreate = () => {
     setDeviceError(null);
+    setGoogleError(null);
+    setGoogleConflict(false);
     setForm({ mode: "create" });
   };
 
   const openEdit = (id: string) => {
     setDeviceError(null);
+    setGoogleError(null);
+    setGoogleConflict(false);
     setForm({ mode: "edit", id });
   };
 
   const closeForm = () => {
     setForm(null);
     setDeviceError(null);
+    setGoogleError(null);
+    setGoogleConflict(false);
   };
 
   const syncDeviceMirror = async (event: CalendarEvent) => {
@@ -368,6 +391,10 @@ export default function CalendarScreen() {
       void removeExportedDeviceEvent(editingEvent.deviceEventId);
     }
 
+    if (editingEvent.googleEventId) {
+      void removeGoogleMirror(editingEvent);
+    }
+
     deleteEvent.mutate(editingEvent.id, { onSuccess: () => closeForm() });
   };
 
@@ -398,6 +425,60 @@ export default function CalendarScreen() {
       setDeviceError(appCopy.calendar.deviceExportError);
     } finally {
       setDeviceBusy(false);
+    }
+  };
+
+  const handlePushGoogle = async (force = false) => {
+    if (!editingEvent) {
+      return;
+    }
+
+    setGoogleBusy(true);
+    setGoogleError(null);
+    setGoogleConflict(false);
+
+    try {
+      const link = await exportEventToGoogle(editingEvent, { force });
+      await eventRepository.setGoogleLink(editingEvent.id, link);
+      await queryClient.invalidateQueries({
+        queryKey: eventKeys.workspace(userId),
+      });
+    } catch (error) {
+      if (error instanceof GoogleStaleWriteError) {
+        setGoogleConflict(true);
+        setGoogleError(appCopy.calendar.googleConflict);
+      } else {
+        setGoogleError(appCopy.calendar.googleExportError);
+      }
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleRemoveGoogle = async () => {
+    if (!editingEvent) {
+      return;
+    }
+
+    setGoogleBusy(true);
+    setGoogleError(null);
+    setGoogleConflict(false);
+
+    try {
+      await removeGoogleMirror(editingEvent);
+      await eventRepository.setGoogleLink(editingEvent.id, {
+        googleEventId: null,
+        googleCalendarId: null,
+        googleEtag: null,
+        googleUpdatedAt: null,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: eventKeys.workspace(userId),
+      });
+    } catch {
+      setGoogleError(appCopy.calendar.googleExportError);
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -665,6 +746,14 @@ export default function CalendarScreen() {
           deviceBusy={deviceBusy}
           deviceError={deviceError}
           onToggleDevice={handleToggleDevice}
+          googleAvailable={googleConnection.data?.connected ?? false}
+          googleLinked={Boolean(editingEvent?.googleEventId)}
+          googleBusy={googleBusy}
+          googleError={googleError}
+          googleConflict={googleConflict}
+          onPushGoogle={() => void handlePushGoogle()}
+          onRemoveGoogle={() => void handleRemoveGoogle()}
+          onOverwriteGoogle={() => void handlePushGoogle(true)}
           onSubmit={handleSubmit}
           onDelete={handleDelete}
           onClose={closeForm}

@@ -43,6 +43,12 @@ export type LocalEventRow = {
   timezone: string;
   status: string;
   reminder_minutes: number | null;
+  device_event_id?: string | null;
+  device_calendar_id?: string | null;
+  google_event_id: string | null;
+  google_calendar_id: string | null;
+  google_etag: string | null;
+  google_updated_at: string | null;
   cloud_user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -135,6 +141,10 @@ export function eventToCloud(
     timezone: row.timezone,
     status: row.status,
     reminder_minutes: row.reminder_minutes,
+    google_event_id: row.google_event_id,
+    google_calendar_id: row.google_calendar_id,
+    google_etag: row.google_etag,
+    google_updated_at: toIso(row.google_updated_at),
     created_at: toIso(row.created_at) ?? undefined,
     updated_at: toIso(row.updated_at) ?? undefined,
     deleted_at: toIso(row.deleted_at),

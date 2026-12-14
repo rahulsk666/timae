@@ -268,8 +268,9 @@ async function applyEventRow(
     `INSERT INTO events
        (id, title, description, location, starts_at, ends_at, all_day,
         timezone, status, reminder_minutes,
+        google_event_id, google_calendar_id, google_etag, google_updated_at,
         cloud_user_id, created_at, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        title = excluded.title,
        description = excluded.description,
@@ -280,6 +281,10 @@ async function applyEventRow(
        timezone = excluded.timezone,
        status = excluded.status,
        reminder_minutes = excluded.reminder_minutes,
+       google_event_id = excluded.google_event_id,
+       google_calendar_id = excluded.google_calendar_id,
+       google_etag = excluded.google_etag,
+       google_updated_at = excluded.google_updated_at,
        cloud_user_id = excluded.cloud_user_id,
        created_at = excluded.created_at,
        updated_at = excluded.updated_at,
@@ -294,6 +299,10 @@ async function applyEventRow(
     row.timezone,
     row.status,
     row.reminder_minutes,
+    row.google_event_id,
+    row.google_calendar_id,
+    row.google_etag,
+    toIso(row.google_updated_at),
     userId,
     toIso(row.created_at) ?? row.created_at,
     toIso(row.updated_at) ?? row.updated_at,
