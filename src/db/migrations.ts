@@ -1,0 +1,136 @@
+import type { SQLiteDatabase } from "expo-sqlite";
+
+type Migration = {
+  version: number;
+  name: string;
+  sql: string;
+};
+
+/**
+ * Forward-only local schema history.
+ *
+ * Never edit a migration that has shipped. Add a new one with the next
+ * version instead. The runner records progress with `PRAGMA user_version`,
+ * so each migration is applied exactly once per device.
+ */
+const migrations: Migration[] = [
+  {
+    version: 1,
+    name: "initial_local_schema",
+    sql: `
+      CREATE TABLE todos (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        notes TEXT,
+        due_date TEXT NOT NULL,
+        completed_at TEXT,
+        priority INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0,
+        cloud_user_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE INDEX todos_due_idx
+        ON todos (cloud_user_id, due_date)
+        WHERE deleted_at IS NULL;
+
+      CREATE INDEX todos_updated_idx
+        ON todos (updated_at);
+
+      CREATE TABLE journal_entries (
+        id TEXT PRIMARY KEY NOT NULL,
+        content TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        mood TEXT,
+        tags TEXT NOT NULL DEFAULT '[]',
+        cloud_user_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE INDEX journal_entries_occurred_idx
+        ON journal_entries (cloud_user_id, occurred_at DESC)
+        WHERE deleted_at IS NULL;
+
+      CREATE INDEX journal_entries_updated_idx
+        ON journal_entries (updated_at);
+
+      CREATE TABLE events (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        location TEXT,
+        starts_at TEXT NOT NULL,
+        ends_at TEXT NOT NULL,
+        all_day INTEGER NOT NULL DEFAULT 0,
+        timezone TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'confirmed',
+        reminder_minutes INTEGER,
+        cloud_user_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE INDEX events_starts_idx
+        ON events (cloud_user_id, starts_at)
+        WHERE deleted_at IS NULL;
+
+      CREATE INDEX events_updated_idx
+        ON events (updated_at);
+
+      CREATE TABLE sync_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entity TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        operation TEXT NOT NULL CHECK (operation IN ('upsert', 'delete')),
+        cloud_user_id TEXT,
+        created_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT
+      );
+
+      CREATE INDEX sync_queue_entity_idx
+        ON sync_queue (entity, entity_id);
+
+      CREATE INDEX sync_queue_cloud_user_idx
+        ON sync_queue (cloud_user_id);
+
+      CREATE TABLE sync_state (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE app_settings (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
+];
+
+export async function runMigrations(db: SQLiteDatabase) {
+  const row = await db.getFirstAsync<{ user_version: number }>(
+    "PRAGMA user_version",
+  );
+  const currentVersion = row?.user_version ?? 0;
+
+  for (const migration of migrations) {
+    if (migration.version <= currentVersion) {
+      continue;
+    }
+
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(migration.sql);
+      await db.execAsync(`PRAGMA user_version = ${migration.version};`);
+    });
+  }
+}
+
+export const LATEST_LOCAL_SCHEMA_VERSION =
+  migrations[migrations.length - 1]?.version ?? 0;

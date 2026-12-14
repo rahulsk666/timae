@@ -322,6 +322,7 @@ These capabilities should only be introduced after the core tracking experience 
 
 ## Documentation
 
+- `docs/planning.md` — locked product and technical plan (local-first app, sync, calendar, admin).
 - `Personal_Time_Journal_PRD_MVP.docx` — Full MVP Product Requirements Document
 
 ## Status

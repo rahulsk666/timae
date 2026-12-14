@@ -1,56 +1,97 @@
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { LaunchSplash } from "@/components/launch-splash";
+import { MergePrompt } from "@/components/merge-prompt";
+import { UpdateGate } from "@/components/update-gate";
+import { appCopy } from "@/lib/appcopy";
 import { useAppFonts } from "@/lib/setup-font";
 import { useAuthProvider } from "@/modules/auth/provider/auth.provider";
 import { useAuthStore } from "@/modules/auth/store/auth.store";
-import { colors } from "@/theme";
-import { Stack } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
-import { View } from "react-native";
+import { useLocalDatabase } from "@/providers/database.provider";
+import { AppQueryProvider } from "@/providers/query.provider";
+import { colors, spacing, typography } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ fade: true, duration: 250 });
 
 export default function RootLayout() {
   useAuthProvider();
 
-  const userId = useAuthStore((state) => state.userId);
   const initialized = useAuthStore((state) => state.initialized);
+  const enteredApp = useAuthStore((state) => state.enteredApp);
   const [fontsLoaded] = useAppFonts();
+  const database = useLocalDatabase();
 
+  const ready = fontsLoaded && initialized && database.ready;
+
+  // Hide the native splash as soon as this JS screen has painted. The
+  // in-app splash uses the same artwork and background colour, so the
+  // hand-off is a seamless fade while fonts, SQLite and the restored
+  // session finish loading.
   useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
+    SplashScreen.hideAsync();
+  }, []);
 
-  // Keep the blank branded view until fonts are ready and the persisted
-  // session has been restored, so signed-in users never see a flash of
-  // the auth screens.
-  if (!fontsLoaded || !initialized) {
+  if (database.error) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-        }}
-      />
+      <View style={styles.errorScreen}>
+        <Text style={styles.errorTitle}>{appCopy.brand.name}</Text>
+        <Text style={styles.errorBody}>
+          {appCopy.startupErrors.localDatabase}
+        </Text>
+      </View>
     );
   }
 
+  // Keep the branded splash until fonts, the local schema, and the
+  // persisted session are ready, so the first frame is never a flash of
+  // the wrong state.
+  if (!ready) {
+    return <LaunchSplash />;
+  }
+
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: {
-          backgroundColor: colors.background,
-        },
-      }}
-    >
-      <Stack.Protected guard={!userId}>
+    <AppQueryProvider>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: {
+            backgroundColor: colors.background,
+          },
+        }}
+      >
+        <Stack.Protected guard={enteredApp} redirectTo="(auth)">
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
         <Stack.Screen name="(auth)" />
-      </Stack.Protected>
-      <Stack.Protected guard={!!userId}>
-        <Stack.Screen name="(app)" />
-      </Stack.Protected>
-    </Stack>
+      </Stack>
+      <MergePrompt />
+      <UpdateGate />
+    </AppQueryProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  errorScreen: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing[6],
+    gap: spacing[3],
+  },
+  errorTitle: {
+    ...typography.h2,
+    color: colors.textPrimary,
+  },
+  errorBody: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: "center",
+  },
+});

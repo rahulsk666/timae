@@ -1,4 +1,4 @@
-export type AuthStatus = "loading" | "guest" | "authenticated";
+export type AuthStatus = "loading" | "signedOut" | "authenticated";
 
 export type AuthUser = {
   id: string;

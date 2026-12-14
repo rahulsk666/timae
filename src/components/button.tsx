@@ -10,7 +10,7 @@ import {
 
 import { colors, layout, radius, spacing, typography } from "@/theme";
 
-type ButtonVariant = "primary" | "secondary";
+type ButtonVariant = "primary" | "secondary" | "danger";
 
 type ButtonProps = Omit<PressableProps, "style"> & {
   title: string;
@@ -36,7 +36,9 @@ export function Button({
       disabled={isDisabled}
       style={[
         styles.base,
-        variant === "primary" ? styles.primary : styles.secondary,
+        variant === "primary" && styles.primary,
+        variant === "secondary" && styles.secondary,
+        variant === "danger" && styles.danger,
         isDisabled && styles.disabled,
         style,
       ]}
@@ -45,16 +47,16 @@ export function Button({
       {loading ? (
         <ActivityIndicator
           color={
-            variant === "primary" ? colors.textInverse : colors.textPrimary
+            variant === "secondary" ? colors.textPrimary : colors.textInverse
           }
         />
       ) : (
         <Text
           style={[
             styles.label,
-            variant === "primary"
-              ? styles.primaryLabel
-              : styles.secondaryLabel,
+            variant === "secondary"
+              ? styles.secondaryLabel
+              : styles.primaryLabel,
           ]}
         >
           {title}
@@ -79,6 +81,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  danger: {
+    backgroundColor: colors.danger,
   },
   disabled: {
     opacity: 0.55,

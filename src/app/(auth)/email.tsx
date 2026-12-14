@@ -1,4 +1,6 @@
-import { useRef, useState, type ComponentRef } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,6 +17,7 @@ import { TextField, type TextFieldRef } from "@/components/text-field";
 import { appCopy } from "@/lib/appcopy";
 import { useSignIn, useSignUp } from "@/modules/auth/hooks/auth.hook";
 import { signInSchema, signUpSchema } from "@/modules/auth/schema/auth.schema";
+import { useAuthStore } from "@/modules/auth/store/auth.store";
 import { colors, radius, spacing, typography } from "@/theme";
 
 type AuthMode = "login" | "register";
@@ -48,24 +51,24 @@ function issuesToFieldErrors(
   return errors;
 }
 
-export default function AuthScreen() {
+export default function EmailSignInScreen() {
+  const router = useRouter();
+  const enteredApp = useAuthStore((state) => state.enteredApp);
+  // Same rule as the welcome screen: remember whether the app was already
+  // open (re-authentication from Settings) or this was a cold launch.
+  const enteredBefore = useRef(enteredApp);
+
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [awaitingEnter, setAwaitingEnter] = useState(false);
 
   const passwordRef = useRef<TextFieldRef>(null);
   const confirmPasswordRef = useRef<TextFieldRef>(null);
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
-
-  // Keep the lower fields (password / confirm / submit) visible above
-  // the keyboard, especially on Android where the ScrollView does not
-  // auto-scroll to the focused input.
-  const scrollToFormEnd = () => {
-    scrollViewRef.current?.scrollToEnd({ animated: true });
-  };
 
   const {
     signIn,
@@ -82,6 +85,38 @@ export default function AuthScreen() {
 
   const isPending = mode === "login" ? isSigningIn : isSigningUp;
   const bannerError = mode === "login" ? signInError : signUpError;
+
+  // The store marks `enteredApp` once auth succeeds; navigating in an
+  // effect keeps the guard and the router in step.
+  useEffect(() => {
+    if (!awaitingEnter || !enteredApp) {
+      return;
+    }
+
+    if (enteredBefore.current) {
+      // Came from Settings while already inside the app: pop every auth
+      // screen and return to the tabs.
+      router.dismissAll();
+      return;
+    }
+
+    router.replace("/");
+  }, [awaitingEnter, enteredApp, router]);
+
+  // Keep the lower fields (password / confirm / submit) visible above
+  // the keyboard, especially on Android where the ScrollView does not
+  // auto-scroll to the focused input.
+  const scrollToFormEnd = () => {
+    scrollViewRef.current?.scrollToEnd({ animated: true });
+  };
+
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/sign-in");
+    }
+  };
 
   const switchMode = (nextMode: AuthMode) => {
     if (nextMode === mode || isPending) {
@@ -119,9 +154,8 @@ export default function AuthScreen() {
     setNotice(null);
 
     try {
-      // On success the auth listener updates the store and the root
-      // layout's Stack.Protected guard swaps (auth) for (app).
       await signIn(parsed.data);
+      setAwaitingEnter(true);
     } catch {
       // Error message is surfaced via the hook's error state.
     }
@@ -147,7 +181,9 @@ export default function AuthScreen() {
     try {
       const data = await signUp(parsed.data);
 
-      if (!data.session) {
+      if (data.session) {
+        setAwaitingEnter(true);
+      } else {
         // Email confirmation is on for this project: no session yet,
         // so send the user to login and let them know to check email.
         setNotice(appCopy.auth.checkEmailNotice);
@@ -177,8 +213,24 @@ export default function AuthScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
-            <Text style={styles.title}>{appCopy.brand.name}</Text>
-            <Text style={styles.tagline}>{appCopy.brand.tagline}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={appCopy.auth.back}
+              disabled={isPending}
+              hitSlop={spacing[3]}
+              onPress={goBack}
+              style={styles.backButton}
+            >
+              <Ionicons
+                name="arrow-back"
+                size={20}
+                color={colors.textSecondary}
+              />
+            </Pressable>
+            <Text style={styles.headerTitle}>{appCopy.auth.emailTitle}</Text>
+            <Text style={styles.headerSubtitle}>
+              {appCopy.auth.emailSubtitle}
+            </Text>
           </View>
 
           <View style={styles.segmentedControl}>
@@ -361,14 +413,24 @@ const styles = StyleSheet.create({
     gap: spacing[6],
   },
   header: {
-    gap: spacing[2],
+    gap: spacing[1],
   },
-  title: {
-    ...typography.display,
+  backButton: {
+    alignSelf: "flex-start",
+    width: 40,
+    height: 40,
+    marginLeft: -spacing[2],
+    marginBottom: spacing[2],
+    alignItems: "flex-start",
+    justifyContent: "center",
+    borderRadius: radius.full,
+  },
+  headerTitle: {
+    ...typography.h2,
     color: colors.textPrimary,
   },
-  tagline: {
-    ...typography.body,
+  headerSubtitle: {
+    ...typography.bodySmall,
     color: colors.textSecondary,
   },
   segmentedControl: {

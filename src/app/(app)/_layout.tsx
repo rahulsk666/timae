@@ -1,9 +1,19 @@
-import { Stack } from "expo-router";
+import { Redirect, Stack } from "expo-router";
+
+import { useAuthStore } from "@/modules/auth/store/auth.store";
 
 export default function AppLayout() {
+  const enteredApp = useAuthStore((state) => state.enteredApp);
+
+  // Sign-out flips `enteredApp` off. Redirecting here as well as in the
+  // root guard guarantees the login screen replaces the tabs.
+  if (!enteredApp) {
+    return <Redirect href="/sign-in" />;
+  }
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
+      <Stack.Screen name="(tabs)" />
     </Stack>
   );
 }

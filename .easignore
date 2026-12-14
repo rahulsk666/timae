@@ -1,0 +1,30 @@
+# EAS replaces .gitignore with this file, so it must be a deliberate
+# superset of what should never leave the machine.
+
+node_modules/
+.git/
+.vscode/
+.claude/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# generated native folders
+/ios
+/android
+
+# local env files and secrets
+.env
+.env.*
+!.env.example
+
+# supabase local state
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+
+# noise
+*.log
+.DS_Store
+coverage/
