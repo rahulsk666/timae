@@ -112,6 +112,41 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: "device_calendar_cache",
+    sql: `
+      CREATE TABLE device_calendars (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        source TEXT,
+        color TEXT,
+        selected INTEGER NOT NULL DEFAULT 1,
+        synced_at TEXT NOT NULL
+      );
+
+      CREATE TABLE device_events (
+        id TEXT PRIMARY KEY NOT NULL,
+        device_event_id TEXT NOT NULL,
+        calendar_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        location TEXT,
+        notes TEXT,
+        starts_at TEXT NOT NULL,
+        ends_at TEXT NOT NULL,
+        all_day INTEGER NOT NULL DEFAULT 0,
+        timezone TEXT,
+        status TEXT,
+        cached_at TEXT NOT NULL
+      );
+
+      CREATE INDEX device_events_range_idx
+        ON device_events (starts_at, ends_at);
+
+      CREATE INDEX device_events_calendar_idx
+        ON device_events (calendar_id);
+    `,
+  },
 ];
 
 export async function runMigrations(db: SQLiteDatabase) {

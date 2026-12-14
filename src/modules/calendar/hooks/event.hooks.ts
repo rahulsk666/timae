@@ -19,6 +19,8 @@ export const eventKeys = {
     ["events", cloudUserId ?? "guest"] as const,
   upcoming: (cloudUserId: string | null, fromIso: string) =>
     ["events", cloudUserId ?? "guest", "upcoming", fromIso] as const,
+  range: (cloudUserId: string | null, startIso: string, endIso: string) =>
+    ["events", cloudUserId ?? "guest", "range", startIso, endIso] as const,
 };
 
 /**
@@ -31,6 +33,16 @@ export function useUpcomingEvents(fromIso: string) {
   return useQuery({
     queryKey: eventKeys.upcoming(userId, fromIso),
     queryFn: () => eventRepository.listUpcoming(userId, fromIso),
+  });
+}
+
+/** Events overlapping a range, used by the month grid and its agenda. */
+export function useEventsInRange(startIso: string, endIso: string) {
+  const { userId } = useAuthState();
+
+  return useQuery({
+    queryKey: eventKeys.range(userId, startIso, endIso),
+    queryFn: () => eventRepository.listInRange(userId, startIso, endIso),
   });
 }
 

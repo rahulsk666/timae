@@ -30,6 +30,7 @@ A personal companion app: local-first and cloud-synced, with todos, a journal, a
 - Sync engine pushes queued mutations then pulls with a server-stamped `(synced_at, id)` cursor; startup waits up to 5s before opening.
 - Sign-in is required; guest entry has been removed. Legacy guest rows on upgraded devices still merge into the signed-in account (merge prompt or Settings recovery).
 - Identity linking, Settings sync health, per-account data modes (Cloud / This device only), local database size, clear-local-data, and the sign-out local-copy option are implemented. The `app_releases` update gate is implemented.
+- Calendar shows a month grid with a per-day agenda. Device calendar import (expo-calendar) is cached locally in a rolling window and never uploaded; the permission onboarding and calendar picker are in the Calendar tab.
 - Apple provider is configured but disabled until credentials exist.
 - `.env` and `.env.local` exist and are ignored; `.env.example` is tracked.
 - `.easignore` exists alongside `.gitignore`.
@@ -280,7 +281,7 @@ Notes:
 
 ### M5 — Calendar
 
-- [ ] 5a device import (permissions, onboarding, rolling cache, month grid).
+- [x] 5a device import (permissions, onboarding, rolling cache, month grid).
 - [ ] 5b Timae events (CRUD, device export, reminders).
 - [ ] 5c Google connection (OAuth scope, SecureStore, import/export, incremental sync, links, stale writes).
 

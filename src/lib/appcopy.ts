@@ -111,6 +111,34 @@ export const appCopy = {
     timeError: "Use 24-hour time, like 09:30",
     addError: "Could not add that event. Try again.",
     deleteError: "Could not delete that event. Try again.",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    todayAction: "Today",
+    dayAgendaLabel: "On this day",
+    dayEmptyTitle: "No events",
+    dayEmpty: "Nothing scheduled. Add an event below.",
+    deviceBadge: "Device",
+    timaeBadge: "Timae",
+    deviceIntroTitle: "See your device calendar here",
+    deviceIntroBody:
+      "Timae can show events from your phone's calendars next to the ones you create. They stay on this device.",
+    allowAccessAction: "Allow calendar access",
+    notNowAction: "Not now",
+    deniedTitle: "Calendar access is off",
+    deniedBody:
+      "Turn on calendar access in Settings to see your device events.",
+    openSettingsAction: "Open settings",
+    tryAgainAction: "Try again",
+    unavailableHint:
+      "Device calendars aren't available in this build. Use a development build to import them.",
+    chooseCalendarsAction: "Choose calendars",
+    calendarsSummary: (count: number) =>
+      count === 1 ? "1 device calendar" : `${count} device calendars`,
+    noDeviceCalendars: "No calendars found on this device.",
+    calendarsTitle: "Calendars",
+    calendarsHint: "Choose which device calendars appear in Timae.",
+    doneAction: "Done",
+    permissionError: "Could not access the calendar. Try again.",
   },
 
   settings: {
