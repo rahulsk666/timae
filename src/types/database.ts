@@ -146,6 +146,11 @@ export type Database = {
         isOneToOne: false
         isSetofReturn: true
       } },
+"get_my_stats":
+{ Args: { "p_utc_offset_minutes"?: number }; Returns: {
+              "active_days": number,"current_streak": number,"journal_entries": number,"todos_completed": number
+            }[]
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            }

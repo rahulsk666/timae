@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -20,11 +21,14 @@ import { getDatabase } from "@/db";
 import { appCopy } from "@/lib/appcopy";
 import { formatLastSynced } from "@/lib/date";
 import { formatBytes } from "@/lib/format";
+import { useDeleteAccount } from "@/modules/account/hooks/delete-account.hook";
+import { useExportData } from "@/modules/account/hooks/export.hook";
 import { useAuthState, useSignOut } from "@/modules/auth/hooks/auth.hook";
 import {
   useLinkedProviders,
   useLinkProvider,
 } from "@/modules/auth/hooks/identity.hook";
+import { useAuthStore } from "@/modules/auth/store/auth.store";
 import { useGuestWorkspace } from "@/modules/auth/hooks/workspace.hook";
 import { CalendarPicker } from "@/modules/calendar/components/calendar-picker";
 import {
@@ -34,7 +38,23 @@ import {
   useGoogleConnection,
   useToggleGoogleCalendar,
 } from "@/modules/calendar/hooks/google-calendar.hooks";
-import { cancelAllEventReminders } from "@/modules/calendar/services/event-reminder.service";
+import { JOURNAL_NUDGE_TIMES } from "@/modules/notifications/constants/notification.constants";
+import {
+  useNotificationPermission,
+  useNotificationPrefs,
+  useUpdateNotificationPrefs,
+} from "@/modules/notifications/hooks/notification.hooks";
+import {
+  cancelAllTimaeNotifications,
+  openNotificationSettings,
+  reconcileLocalNotifications,
+  scheduleTestNotification,
+} from "@/modules/notifications/services/notification.service";
+import { DEFAULT_NOTIFICATION_PREFS } from "@/modules/notifications/services/notification-prefs.service";
+import { sendTestPush } from "@/modules/notifications/services/push-token.service";
+import { ProfileAvatar } from "@/modules/profile/components/profile-avatar";
+import { useProfile } from "@/modules/profile/hooks/profile.hooks";
+import { useStats } from "@/modules/stats/hooks/stats.hooks";
 import {
   adoptGuestWorkspace,
   clearLocalData,
@@ -124,6 +144,61 @@ function ModeOption({
   );
 }
 
+type StatTileProps = {
+  value: number | undefined;
+  label: string;
+};
+
+function StatTile({ value, label }: StatTileProps) {
+  return (
+    <View style={styles.statTile}>
+      <Text style={styles.statValue}>{value ?? "–"}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+type ToggleRowProps = {
+  label: string;
+  body: string;
+  value: boolean;
+  disabled?: boolean;
+  onValueChange: (value: boolean) => void;
+};
+
+function ToggleRow({
+  label,
+  body,
+  value,
+  disabled,
+  onValueChange,
+}: ToggleRowProps) {
+  return (
+    <View style={styles.toggleRow}>
+      <View style={styles.toggleText}>
+        <Text style={styles.modeLabel}>{label}</Text>
+        <Text style={styles.cardBody}>{body}</Text>
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        trackColor={{ false: colors.border, true: colors.primary }}
+      />
+    </View>
+  );
+}
+
+/** `20:00` -> `8:00 PM`. */
+function timeLabel(value: string) {
+  const [hour, minute] = value.split(":").map(Number);
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 || 12;
+
+  return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
 type SignOutStep = "choose" | "discard" | "deviceDelete" | null;
 
 export default function SettingsScreen() {
@@ -142,6 +217,15 @@ export default function SettingsScreen() {
   const connectGoogle = useConnectGoogleCalendar();
   const disconnectGoogle = useDisconnectGoogleCalendar();
   const toggleGoogleCalendar = useToggleGoogleCalendar();
+  const profile = useProfile();
+  const stats = useStats();
+  const exportState = useExportData();
+  const deleteAccountState = useDeleteAccount();
+  const notificationPrefs = useNotificationPrefs();
+  const updateNotificationPrefs = useUpdateNotificationPrefs();
+  const { permission, request } = useNotificationPermission();
+
+  const prefs = notificationPrefs.data ?? DEFAULT_NOTIFICATION_PREFS;
 
   const [googlePickerOpen, setGooglePickerOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -154,6 +238,8 @@ export default function SettingsScreen() {
   const [signOutStep, setSignOutStep] = useState<SignOutStep>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [deleteAccountConfirm, setDeleteAccountConfirm] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const mode = overview.dataMode;
   const isDeviceOnly = mode === "device";
@@ -250,7 +336,7 @@ export default function SettingsScreen() {
 
     try {
       await clearLocalData(userId);
-      await cancelAllEventReminders();
+      await cancelAllTimaeNotifications();
       setClearConfirm(false);
     } catch (error) {
       setStorageError(
@@ -286,7 +372,7 @@ export default function SettingsScreen() {
     setSignOutError(null);
 
     try {
-      await cancelAllEventReminders();
+      await cancelAllTimaeNotifications();
       await signOut.signOut();
       setSignOutStep(null);
     } catch {
@@ -324,7 +410,7 @@ export default function SettingsScreen() {
       }
 
       await clearLocalData(userId, { syncFirst: false });
-      await cancelAllEventReminders();
+      await cancelAllTimaeNotifications();
       await signOut.signOut();
       setSignOutStep(null);
     } catch (error) {
@@ -334,6 +420,86 @@ export default function SettingsScreen() {
       );
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!userId || deletingAccount) {
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteAccountConfirm(false);
+
+    try {
+      await deleteAccountState.remove();
+    } catch {
+      // The hook keeps the message for the card below.
+      setDeletingAccount(false);
+      return;
+    }
+
+    // The account is gone in the cloud; local cleanup is best effort.
+    try {
+      await clearLocalData(userId, {
+        syncFirst: false,
+        discardPending: true,
+      });
+    } catch {
+      // Signing out hides the rows anyway.
+    }
+
+    try {
+      await cancelAllTimaeNotifications();
+    } catch {
+      // Reminders reconcile on the next launch.
+    }
+
+    try {
+      await signOut.signOut();
+    } catch {
+      // The session is already invalid server-side.
+      useAuthStore.getState().setSignedOut();
+    }
+
+    setDeletingAccount(false);
+  };
+
+  const handleNotificationToggle = async (
+    key: "events" | "todos" | "journalNudge",
+    value: boolean,
+  ) => {
+    if (value && !permission?.granted) {
+      const next = await request();
+
+      if (!next?.granted) {
+        return;
+      }
+    }
+
+    updateNotificationPrefs.mutate({ [key]: value });
+  };
+
+  const handleTestNotification = async () => {
+    // Push reaches the device even when the app is backgrounded; fall
+    // back to a local notification without push credentials.
+    const pushed = await sendTestPush().catch(() => false);
+
+    if (!pushed) {
+      await scheduleTestNotification();
+    }
+  };
+
+  const handleEnableNotifications = async () => {
+    if (permission && !permission.granted && !permission.canAskAgain) {
+      await openNotificationSettings();
+      return;
+    }
+
+    const next = await request();
+
+    if (next?.granted && userId) {
+      void reconcileLocalNotifications(userId);
     }
   };
 
@@ -350,7 +516,7 @@ export default function SettingsScreen() {
         syncFirst: false,
         discardPending: true,
       });
-      await cancelAllEventReminders();
+      await cancelAllTimaeNotifications();
       await signOut.signOut();
       setSignOutStep(null);
     } catch (error) {
@@ -382,6 +548,38 @@ export default function SettingsScreen() {
           <View style={styles.card}>
             {userId ? (
               <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={appCopy.profile.editAction}
+                  onPress={() => router.push("/profile")}
+                  style={({ pressed }) => [
+                    styles.profileRow,
+                    pressed && styles.profileRowPressed,
+                  ]}
+                >
+                  <ProfileAvatar
+                    path={profile.data?.avatar_path}
+                    name={profile.data?.display_name ?? email}
+                    size={48}
+                  />
+                  <View style={styles.profileText}>
+                    <Text style={styles.profileDisplayName} numberOfLines={1}>
+                      {profile.data?.display_name ??
+                        appCopy.profile.fallbackName}
+                    </Text>
+                    <Text style={styles.profileUsername} numberOfLines={1}>
+                      {profile.data?.username
+                        ? `@${profile.data.username}`
+                        : appCopy.profile.noUsername}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.textTertiary}
+                  />
+                </Pressable>
+
                 <Text style={styles.cardLabel}>
                   {appCopy.settings.signedInAs}
                 </Text>
@@ -477,6 +675,38 @@ export default function SettingsScreen() {
           </View>
         ) : null}
 
+        {userId && !isDeviceOnly ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>{appCopy.stats.section}</Text>
+
+            <View style={styles.card}>
+              <View style={styles.statsRow}>
+                <StatTile
+                  value={stats.data?.currentStreak}
+                  label={appCopy.stats.streak}
+                />
+                <StatTile
+                  value={stats.data?.todosCompleted}
+                  label={appCopy.stats.todosCompleted}
+                />
+              </View>
+              <View style={styles.statsRow}>
+                <StatTile
+                  value={stats.data?.journalEntries}
+                  label={appCopy.stats.journalEntries}
+                />
+                <StatTile
+                  value={stats.data?.activeDays}
+                  label={appCopy.stats.activeDays}
+                />
+              </View>
+              {stats.isError ? (
+                <Text style={styles.error}>{appCopy.stats.unavailable}</Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
         {userId ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>
@@ -551,6 +781,130 @@ export default function SettingsScreen() {
         {userId ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>
+              {appCopy.notifications.section}
+            </Text>
+
+            <View style={styles.card}>
+              <View style={styles.syncRow}>
+                <Text style={styles.syncRowLabel}>
+                  {appCopy.notifications.permissionLabel}
+                </Text>
+                <Text style={styles.syncRowValue}>
+                  {!permission
+                    ? "…"
+                    : permission.granted
+                      ? appCopy.notifications.permissionGranted
+                      : permission.status === "denied" ||
+                          !permission.canAskAgain
+                        ? appCopy.notifications.permissionDenied
+                        : appCopy.notifications.permissionNotAsked}
+                </Text>
+              </View>
+
+              <Text style={styles.cardBody}>
+                {appCopy.notifications.permissionHint}
+              </Text>
+
+              <Button
+                title={
+                  permission?.granted
+                    ? appCopy.notifications.test
+                    : permission && !permission.canAskAgain
+                      ? appCopy.notifications.openSettings
+                      : appCopy.notifications.enable
+                }
+                variant="secondary"
+                onPress={() => {
+                  if (permission?.granted) {
+                    void handleTestNotification();
+                  } else {
+                    void handleEnableNotifications();
+                  }
+                }}
+                style={styles.cardAction}
+              />
+
+              <View style={styles.modeDivider} />
+
+              <ToggleRow
+                label={appCopy.notifications.eventsToggle}
+                body={appCopy.notifications.eventsBody}
+                value={prefs.events}
+                disabled={updateNotificationPrefs.isPending}
+                onValueChange={(value) => {
+                  void handleNotificationToggle("events", value);
+                }}
+              />
+
+              <View style={styles.modeDivider} />
+
+              <ToggleRow
+                label={appCopy.notifications.todosToggle}
+                body={appCopy.notifications.todosBody}
+                value={prefs.todos}
+                disabled={updateNotificationPrefs.isPending}
+                onValueChange={(value) => {
+                  void handleNotificationToggle("todos", value);
+                }}
+              />
+
+              <View style={styles.modeDivider} />
+
+              <ToggleRow
+                label={appCopy.notifications.journalToggle}
+                body={appCopy.notifications.journalBody}
+                value={prefs.journalNudge}
+                disabled={updateNotificationPrefs.isPending}
+                onValueChange={(value) => {
+                  void handleNotificationToggle("journalNudge", value);
+                }}
+              />
+
+              {prefs.journalNudge ? (
+                <>
+                  <Text style={styles.cardLabel}>
+                    {appCopy.notifications.nudgeTimeLabel}
+                  </Text>
+                  <View style={styles.chipRow}>
+                    {JOURNAL_NUDGE_TIMES.map((time) => {
+                      const selected = prefs.journalNudgeTime === time;
+
+                      return (
+                        <Pressable
+                          key={time}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          onPress={() =>
+                            updateNotificationPrefs.mutate({
+                              journalNudgeTime: time,
+                            })
+                          }
+                          style={[
+                            styles.chip,
+                            selected && styles.chipSelected,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.chipLabel,
+                              selected && styles.chipLabelSelected,
+                            ]}
+                          >
+                            {timeLabel(time)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+
+        {userId ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>
               {appCopy.settings.dataSection}
             </Text>
 
@@ -604,6 +958,56 @@ export default function SettingsScreen() {
                   setStorageError(null);
                   setClearConfirm(true);
                 }}
+                style={styles.cardAction}
+              />
+            </View>
+
+            <View style={[styles.card, styles.cardStacked]}>
+              <Text style={styles.cardValue}>
+                {appCopy.settings.exportTitle}
+              </Text>
+              <Text style={styles.cardBody}>
+                {appCopy.settings.exportBody}
+              </Text>
+
+              {exportState.error ? (
+                <Text style={styles.error}>{exportState.error}</Text>
+              ) : null}
+
+              <Button
+                title={appCopy.settings.exportData}
+                variant="secondary"
+                loading={exportState.isPending}
+                disabled={exportState.isPending || modeSwitching}
+                onPress={() => {
+                  exportState.exportData().catch(() => {
+                    // The hook keeps the message for the card.
+                  });
+                }}
+                style={styles.cardAction}
+              />
+            </View>
+
+            <View style={[styles.card, styles.cardStacked]}>
+              <Text style={styles.cardValue}>
+                {appCopy.settings.deleteAccountTitle}
+              </Text>
+              <Text style={styles.cardBody}>
+                {appCopy.settings.deleteAccountBody}
+              </Text>
+
+              {deleteAccountState.error ? (
+                <Text style={styles.error}>
+                  {deleteAccountState.error}
+                </Text>
+              ) : null}
+
+              <Button
+                title={appCopy.settings.deleteAccountAction}
+                variant="danger"
+                loading={deletingAccount}
+                disabled={deletingAccount}
+                onPress={() => setDeleteAccountConfirm(true)}
                 style={styles.cardAction}
               />
             </View>
@@ -811,6 +1215,27 @@ export default function SettingsScreen() {
         ]}
       />
 
+      <ConfirmDialog
+        visible={deleteAccountConfirm}
+        title={appCopy.settings.deleteAccountConfirmTitle}
+        body={appCopy.settings.deleteAccountConfirmBody}
+        onClose={() => setDeleteAccountConfirm(false)}
+        actions={[
+          {
+            label: appCopy.common.cancel,
+            onPress: () => setDeleteAccountConfirm(false),
+          },
+          {
+            label: appCopy.settings.deleteAccountConfirmAction,
+            variant: "danger",
+            loading: deletingAccount,
+            onPress: () => {
+              void handleDeleteAccount();
+            },
+          },
+        ]}
+      />
+
       <CalendarPicker
         visible={googlePickerOpen}
         calendars={(googleCalendars.data ?? []).map((calendar) => ({
@@ -895,6 +1320,78 @@ const styles = StyleSheet.create({
   },
   cardStacked: {
     marginTop: spacing[3],
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    paddingVertical: spacing[2],
+  },
+  toggleText: {
+    flex: 1,
+    gap: 2,
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing[2],
+  },
+  chip: {
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+  },
+  chipSelected: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
+  },
+  chipLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  chipLabelSelected: {
+    ...typography.captionMedium,
+    color: colors.primary,
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: spacing[4],
+  },
+  statTile: {
+    flex: 1,
+    gap: 2,
+  },
+  statValue: {
+    ...typography.h2,
+    color: colors.textPrimary,
+  },
+  statLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  profileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[3],
+    marginBottom: spacing[2],
+  },
+  profileRowPressed: {
+    opacity: 0.7,
+  },
+  profileText: {
+    flex: 1,
+    gap: 2,
+  },
+  profileDisplayName: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  profileUsername: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
   },
   guestSummary: {
     ...typography.bodySmallMedium,

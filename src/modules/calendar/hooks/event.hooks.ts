@@ -6,6 +6,7 @@ import {
 import { useEffect } from "react";
 
 import { useAuthState } from "@/modules/auth/hooks/auth.hook";
+import { reconcileLocalNotifications } from "@/modules/notifications/services/notification.service";
 
 import type {
   CalendarEvent,
@@ -15,7 +16,6 @@ import type {
 import { eventRepository } from "../repository/event.repository";
 import {
   cancelEventReminder,
-  reconcileEventReminders,
   scheduleEventReminder,
 } from "../services/event-reminder.service";
 
@@ -145,6 +145,6 @@ export function useEventReminderReconciliation() {
       return;
     }
 
-    void reconcileEventReminders(userId);
+    void reconcileLocalNotifications(userId);
   }, [userId]);
 }

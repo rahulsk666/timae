@@ -171,7 +171,8 @@ enabled = true
 # in emails.
 site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
-# external_url = ""
+# Use the Mac's LAN IP so a physical device can reach the local stack.
+external_url = "http://192.168.0.4:54321/auth/v1"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 additional_redirect_urls = ["https://127.0.0.1:3000", "timae://auth/callback"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
@@ -361,6 +362,7 @@ email_optional = false
 # (SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID / _SECRET) and are never
 # committed. Google's redirect URI must include:
 #   http://127.0.0.1:54321/auth/v1/callback
+#   http://192.168.0.4:54321/auth/v1/callback   (physical devices on the LAN)
 [auth.external.google]
 enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
@@ -413,6 +415,17 @@ enabled = false
 authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
+
+[functions.delete-account]
+enabled = true
+# The function checks the caller's access token itself, so it works with
+# both legacy JWT keys and the newer publishable/secret API keys.
+verify_jwt = false
+
+[functions.send-push]
+enabled = true
+# Same self-authentication as delete-account.
+verify_jwt = false
 
 [edge_runtime]
 enabled = true

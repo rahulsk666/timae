@@ -17,6 +17,8 @@ type TextFieldProps = Omit<
 > & {
   label: string;
   error?: string;
+  /** Helper text under the input, hidden while an error is shown. */
+  hint?: string;
   isPassword?: boolean;
   /** Set to `false` on password fields to hide the Show/Hide toggle. */
   showPasswordToggle?: boolean;
@@ -34,6 +36,7 @@ export const TextField = forwardRef<TextFieldRef, TextFieldProps>(
     {
       label,
       error,
+      hint,
       isPassword,
       showPasswordToggle = true,
       editable = true,
@@ -83,7 +86,11 @@ export const TextField = forwardRef<TextFieldRef, TextFieldProps>(
             </Pressable>
           ) : null}
         </View>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text style={styles.error}>{error}</Text>
+        ) : hint ? (
+          <Text style={styles.hint}>{hint}</Text>
+        ) : null}
       </View>
     );
   },
@@ -129,5 +136,9 @@ const styles = StyleSheet.create({
   error: {
     ...typography.caption,
     color: colors.danger,
+  },
+  hint: {
+    ...typography.caption,
+    color: colors.textSecondary,
   },
 });

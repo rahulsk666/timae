@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import { getDatabase } from "@/db";
 import { appCopy } from "@/lib/appcopy";
+import { clearPushToken } from "@/modules/notifications/services/push-token.service";
 import { adoptGuestWorkspace, readDataMode, syncNow } from "@/sync";
 
 import type { OAuthProvider } from "../api/auth.api";
@@ -253,6 +254,15 @@ export function useSignOut() {
     setError(null);
 
     try {
+      const userId = useAuthStore.getState().userId;
+
+      if (userId) {
+        // Stop push delivery for this install on the way out.
+        await clearPushToken(userId).catch(() => {
+          // The row is removed with the account if this fails.
+        });
+      }
+
       await authRepository.signOut();
       useAuthStore.getState().setSignedOut();
     } catch (err) {

@@ -6,6 +6,10 @@ import {
 
 import { todayKey } from "@/lib/date";
 import { useAuthState } from "@/modules/auth/hooks/auth.hook";
+import {
+  cancelTodoReminder,
+  scheduleTodoReminder,
+} from "@/modules/notifications/services/notification.service";
 
 import type { CreateTodoInput, Todo } from "../schema/todo.types";
 import { todoRepository } from "../repository/todo.repository";
@@ -35,10 +39,14 @@ export function useCreateTodo() {
   return useMutation({
     mutationFn: (input: CreateTodoInput) =>
       todoRepository.create(userId, input),
-    onSuccess: () => {
+    onSuccess: (todo) => {
       queryClient.invalidateQueries({
         queryKey: todoKeys.workspace(userId),
       });
+
+      // Silent: the permission prompt belongs to Settings, not to
+      // creating a todo.
+      void scheduleTodoReminder(todo, { requestPermission: false });
     },
   });
 }
@@ -68,6 +76,11 @@ export function useToggleTodo() {
     onError: (_error, _input, context) => {
       if (context?.previous) {
         queryClient.setQueryData(queryKey, context.previous);
+      }
+    },
+    onSuccess: (todo) => {
+      if (todo?.completedAt) {
+        void cancelTodoReminder(todo.id);
       }
     },
     onSettled: () => {
@@ -101,6 +114,9 @@ export function useDeleteTodo() {
       if (context?.previous) {
         queryClient.setQueryData(queryKey, context.previous);
       }
+    },
+    onSuccess: (_data, id) => {
+      void cancelTodoReminder(id);
     },
     onSettled: () => {
       queryClient.invalidateQueries({
